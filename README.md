@@ -1,0 +1,143 @@
+# RGBsync
+
+**English** · [Tiếng Việt](README.vi.md)
+
+A Windows app that syncs the **motherboard, RAM and graphics card** lighting and monitors sensors (CPU, GPU, RAM, drives) for one specific rig. Written in **Rust + [GPUI](https://www.gpui.rs/)** (the UI framework behind Zed), with an AORUS-style "mecha" interface: black and orange, chamfered panels, real product photos.
+
+It replaces the lighting part of GIGABYTE Control Center: light (~70 MB RAM, close to 0% CPU when the lighting is static), a single exe, runs quietly in the system tray.
+
+> The first version was written in Python (pywebview), with the app shell modeled on [GLACIS](https://github.com/hieu101193-eng/GLACIS). The Rust version in `rgbsync-rs/` is the main one; the Python code in the repo root is kept for reference only.
+
+## Supported hardware
+
+Built and tested on exactly this rig:
+
+| Device | Chip / interface | Notes |
+|---|---|---|
+| **Gigabyte B760M AORUS ELITE WIFI6E D4 GEN5** motherboard | RGB Fusion 2, ITE IT5711, USB HID `048D:5711` | ARGB headers D_LED1–4 (detects which ones exist) + 12V RGB header |
+| **4× ADATA XPG SPECTRIX D41 DDR4** RAM | ENE `AUDA0-E6K5-0101` over SMBus (Intel i801) | 8 LEDs per stick, needs PawnIO + Admin |
+| **AORUS RTX 5060 ELITE 8G** graphics card | GPU internal I2C via NVAPI, address `0x75` | 6 hardware zones (3 fans, side LED, backplate) |
+| **Intel i5-14600K** CPU | MSR via PawnIO | Package temperature |
+| NVMe / SATA drives | `IOCTL_STORAGE_QUERY_PROPERTY` | Temperature, NVMe health (SMART) |
+
+Other boards, RAM or cards may work if they use the same chips (IT5711/IT8297, ENE, Gigabyte RTX 50), but this is untested.
+
+## Features
+
+### Lighting
+| Mode | How it runs |
+|---|---|
+| **Chip effect** | The chip runs it by itself (static, breathing, flash, color cycle, wave). No CPU cost. *Save to board* keeps the effect even when the app is closed |
+| **Direct** | The app drives every LED on the ARGB strips: rainbow, spectrum, breathing, flash, two-color gradient; ~20 frames per second |
+| **Temperature** | Color moves from cold → hot with the GPU, CPU or whichever is hotter |
+| **Off** | Everything off (RAM uses black, never the chip's OFF mode) |
+
+- **Per-zone control**: each ARGB header on the board, the 12V header, and each fan / side LED / backplate on the card can follow the global mode or run its own color, effect and speed.
+- **Identify**: click a zone and it flashes white for ~2.6 s so you can see where it is in the case.
+- Live preview on photos of the board, the card and the 4 RAM sticks (real photos, the diffuser changes color with the lighting).
+
+### Sensors
+- CPU: load, clock, package temperature (bar turns green / yellow / red at 70 / 85 °C).
+- GPU (NVML): temperature, load, fan, power, clock, VRAM.
+- RAM: usage, top 5 memory users, per-stick temperature (if the sticks have a TSOD sensor).
+- Drives: temperature, NVMe health (% life used, spare, power-on hours, TB written, errors), space per volume.
+- Temperature chart for the last 10 minutes.
+
+### App
+- System tray; closing the window hides it to the tray; single instance.
+- Start with Windows via Task Scheduler (highest privileges, no UAC prompt at boot).
+- Vietnamese / English (switch in Settings; the first run follows the Windows display language).
+- Light / dark theme; Chakra Petch font.
+- On the home page, click the board / card / RAM photo to jump to its lighting, or a sensor row to jump to Sensors.
+
+## Installation
+
+### Requirements
+- Windows 10/11 x64.
+- [PawnIO](https://pawnio.eu/) (signed driver used for SMBus and MSR): `winget install namazso.PawnIO`. Without PawnIO the board and card lighting still work, but RAM lighting, CPU temperature and RAM temperature are unavailable.
+- NVIDIA driver (for card lighting and GPU sensors).
+- **Turn off the lighting part of GIGABYTE Control Center** (or uninstall it). Two apps writing to the same chip will fight each other.
+
+### Build from source
+Requires [Rust](https://rustup.rs/) (stable, edition 2024) and the MSVC Build Tools.
+
+```powershell
+cd rgbsync-rs
+cargo build --release
+```
+
+Output: `rgbsync-rs\target\release\rgbsync.exe` (icon, fonts, images and PawnIO modules are all embedded in the exe).
+
+### Product photos
+The repo **does not include product photos** (they belong to Gigabyte and TechPowerUp). Without them the app still builds and runs; the photo areas are just empty (the build prints a `Thiếu assets/...` warning). To get the photos, put these files in `rgbsync-rs/assets/` and rebuild:
+
+| File | Content | Suggested size |
+|---|---|---|
+| `board_top.png` | Top-down photo of the board, transparent background | ~1000 px wide |
+| `card_front.png` | Front of the card (3 fans), transparent background | ~900 px wide |
+| `gpu_halo.webp` | Animated card + fan light rings (animated WebP) | 480×200 |
+| `ram_d41.png` | One RAM stick straight on, transparent background; the top diffuser band and the two corner triangles semi-transparent (~22%) so the LED color shows through | 440×148 |
+
+`tools/ram_photo.py` straightens an angled RAM photo into a `ram_d41.png` in the format above (adjust the 4 corner coordinates in the script for your photo).
+
+### Running
+The app asks for Admin when it opens (needed for PawnIO). Turn on *Start with Windows* in Settings to create the `RGBsync-rs` task that starts it hidden at sign-in.
+
+| Argument | Effect |
+|---|---|
+| `--tray` | Start hidden in the tray |
+| `--quit` | Close the running instance |
+| `--no-admin` | Run without Admin (no RAM lighting, no CPU / RAM temperature) |
+| `--page home\|led\|sensors\|settings` | Open a specific page (for screenshots / UI testing) |
+
+Config and log live in `%APPDATA%\RGBsync\` (`config.json`, `rgbsync-rs.log`; the log rotates past 1 MB).
+
+## Hardware notes (learned the hard way)
+
+- **Board (IT5711)**: the chip does not run the Wave effect (the LEDs go dark), so choosing Wave makes the app draw a rainbow in direct mode instead. When any header is customized the app has to drive it too, so it can't be saved to the chip.
+- **RAM (ENE over SMBus)**:
+  - At power-on all 4 sticks sit at address `0x77`; the app moves each stick to `0x70–0x73` (same as OpenRGB, lost at power-off).
+  - The i801 bus via PawnIO rejects block writes → bytes are written one at a time. SMBus is slow, so the RAM uses the chip's built-in effects.
+  - **Never use mode 0 (OFF)**: it writes `FF` into `0x8023–0x8027` and locks the LEDs dark until the power is cut. "Off" = black; if that range is found as `FF`, the app writes back `00 00 05 00 00`.
+  - Every bus access goes through the `Global\Access_SMBUS.HTP.Method` mutex shared with HWiNFO, LibreHardwareMonitor, etc.; if another app is holding the bus, the app skips that round instead of cutting in.
+- **Card (NVAPI I2C `0x75`)**: 64-byte packet `12 01 mode speed bright R G B 0 zone`, write-only, never reads `0x75`, never saves to the card. UI zone → hardware zone: left fan 1, middle fan 2, right fan 0, side LED 3, backplate 5.
+- **RAM temperature**: reads the TSOD sensor (JEDEC TSE2004, `0x18–0x1F`, register `0x05`), read-only. Sticks without a TSOD show "—".
+
+## Source layout
+
+```
+rgbsync-rs/
+  build.rs            embeds the icon (resource id 1) for the window, taskbar, tray; picks photos or placeholders
+  src/main.rs         entry point: Admin, single instance (TCP 127.0.0.1:47418), tray, GPUI window
+  src/engine.rs       3 lighting threads (board / RAM / card), modes, temperature, identify
+  src/config.rs       JSON config, log, color helpers
+  src/i18n.rs         Vietnamese → English translation table
+  src/fusion2.rs      RGB Fusion 2 driver (HID feature report 0xCC)
+  src/ene_ram.rs      ENE RAM LED driver over SMBus
+  src/gpu_led.rs      Gigabyte RTX 50 card LEDs via NVAPI I2C
+  src/pawnio.rs       PawnIOLib: IntelMSR + SmbusI801 modules
+  src/sensors.rs      CPU/RAM (sysinfo), GPU (NVML), CPU temp (MSR), RAM temp (TSOD)
+  src/disks.rs        drives: temperature, NVMe SMART, volumes
+  src/ui.rs           the whole GPUI interface (4 pages, themes, mecha panels)
+  src/icons.rs        SVG icons
+  assets/             Chakra Petch font (OFL), app icon, empty placeholders for product photos
+  pawnio/             signed PawnIO modules (IntelMSR, SmbusI801)
+tools/
+  make_icon.py        draws the app icon (assets/app.ico)
+  ram_photo.py        straightens a RAM photo to a front view and cuts out the diffuser
+  ram_dump.py         dumps RAM registers for diagnosis (read-only, needs Admin)
+  compose.py, fit*.py build the card image and fit the fan light rings
+*.py, web/            old Python version (pywebview), reference only
+PRODUCT.md            UI design direction
+```
+
+## Credits
+
+- LED protocols based on [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (RGB Fusion 2, ENE SMBus, Gigabyte RTX 50) and [GLACIS](https://github.com/hieu101193-eng/GLACIS).
+- [PawnIO](https://github.com/namazso/PawnIO) and its modules by namazso.
+- [Chakra Petch](https://fonts.google.com/specimen/Chakra+Petch) font, SIL Open Font License (`assets/fonts/OFL.txt`).
+- Product names and images belong to Gigabyte / AORUS and ADATA / XPG. Personal project, not affiliated with any of them.
+
+## License
+
+[MIT](LICENSE). The app writes directly to the lighting controller chips. Using it on other hardware may misbehave; use at your own risk.

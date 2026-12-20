@@ -1,0 +1,23 @@
+# build
+rgbsync-rs/target/
+build/
+dist/
+app/
+__pycache__/
+*.pyc
+
+# thu vien ben thu ba cua ban Python (tai tu LibreHardwareMonitor)
+lhm/
+
+# du lieu chan doan, trang thai cong cu
+tools/ram_dump_*.txt
+.impeccable/
+*.log
+
+# anh san pham co ban quyen (Gigabyte, TechPowerUp): khong dua len repo
+rgbsync-rs/assets/board_top.png
+rgbsync-rs/assets/ram_d41.png
+rgbsync-rs/assets/card_front.png
+rgbsync-rs/assets/gpu_halo.webp
+assets/products/
+

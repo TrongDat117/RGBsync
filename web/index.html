@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RGBsync</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+<header class="topbar pywebview-drag-region">
+  <div class="brand pywebview-drag-region">
+    <svg class="logo" viewBox="0 0 24 20"><path d="M12 1 23 19H1Z" class="lg-a"/><path d="M12 1 17 19H7Z" class="lg-b"/></svg>
+    <div>
+      <div class="brand-name">RGBSYNC</div>
+      <div class="status" id="status"><i></i><span>Đang kết nối…</span></div>
+    </div>
+  </div>
+  <div class="crumb" id="crumb">
+    <button class="crumb-back" data-page="home">&#x2039;&nbsp; RGBSYNC</button>
+    <span class="crumb-sep">/</span>
+    <span class="crumb-cur"><i></i><span id="crumb-title">ĐÈN LED</span></span>
+  </div>
+  <div class="center-tag pywebview-drag-region" id="center-tag">B760M <em>×</em> RTX 5060</div>
+  <div class="top-actions">
+    <button class="icon-btn" id="btn-theme" title="Đổi giao diện sáng / tối">
+      <svg viewBox="0 0 24 24"><path class="ico-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/><g class="ico-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+    </button>
+    <button class="icon-btn" data-page="settings" title="Cài đặt">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4 5.3 5.3"/></svg>
+    </button>
+    <span class="vsep"></span>
+    <button class="txt-btn" id="btn-min" title="Thu nhỏ">&#x2013;</button>
+    <button class="txt-btn close" id="btn-close" title="Đóng (chạy nền dưới khay)">ĐÓNG <span>&#x2715;</span></button>
+  </div>
+</header>
+
+<main>
+  <!-- ================================ TONG QUAN ================================ -->
+  <section class="page active" id="page-home" data-title="TỔNG QUAN">
+    <div class="hero">
+      <div class="hero-board">
+        <div class="eyebrow">B760M AORUS ELITE WIFI6E · RGB FUSION 2</div>
+        <svg class="art board-art" viewBox="0 0 300 320" id="board-art">
+          <defs>
+            <linearGradient id="g-metal" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" class="st-m1"/><stop offset="1" class="st-m2"/>
+            </linearGradient>
+            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter>
+          </defs>
+          <rect class="pcb" x="10" y="6" width="280" height="308" rx="6"/>
+          <!-- VRM tren + trai -->
+          <rect class="metal" x="64" y="16" width="120" height="30" rx="4"/>
+          <g class="fins">
+            <path d="M74 20v22M84 20v22M94 20v22M104 20v22M114 20v22M124 20v22M134 20v22M144 20v22M154 20v22M164 20v22M174 20v22"/>
+          </g>
+          <!-- I/O shroud co dai ARGB -->
+          <rect class="metal" x="18" y="14" width="40" height="120" rx="5"/>
+          <g id="io-leds"></g>
+          <text class="art-txt" x="38" y="150" text-anchor="middle">I/O</text>
+          <!-- socket CPU -->
+          <rect class="socket" x="78" y="64" width="86" height="86" rx="4"/>
+          <rect class="ihs" x="92" y="78" width="58" height="58" rx="3"/>
+          <text class="art-txt" x="121" y="111" text-anchor="middle">LGA1700</text>
+          <!-- khe RAM + thanh RAM -->
+          <g id="ram-g"></g>
+          <!-- ATX 24pin -->
+          <rect class="slot" x="272" y="70" width="12" height="70" rx="2"/>
+          <!-- M.2 -->
+          <rect class="metal" x="40" y="176" width="150" height="20" rx="3"/>
+          <text class="art-txt dim" x="115" y="189" text-anchor="middle">M.2 GEN5</text>
+          <!-- PCIe -->
+          <rect class="slot pcie" x="24" y="210" width="196" height="10" rx="2"/>
+          <rect class="slot" x="24" y="262" width="196" height="8" rx="2"/>
+          <!-- chipset -->
+          <rect class="metal" x="200" y="228" width="80" height="76" rx="6"/>
+          <text class="art-txt brandtxt" x="240" y="270" text-anchor="middle">AORUS</text>
+          <!-- dai 12V / D_LED goc duoi -->
+          <g id="bottom-leds"></g>
+        </svg>
+      </div>
+
+      <div class="hero-right">
+        <div class="eyebrow">LIVE TELEMETRY · <span id="sys-line">i5-14600K · RTX 5060</span></div>
+        <div class="bignums">
+          <div class="bn"><b id="h-cpu-temp">–</b><sup>°</sup><span><i class="d-red"></i>CPU PACKAGE</span></div>
+          <div class="bn"><b id="h-cpu-pwr">–</b><sup>W</sup><span><i class="d-blue"></i>CPU POWER</span></div>
+          <div class="bn"><b id="h-gpu-temp">–</b><sup>°</sup><span><i class="d-orange"></i>RTX 5060</span></div>
+          <div class="bn"><b id="h-gpu-pwr">–</b><sup>W</sup><span><i class="d-green"></i>GPU POWER</span></div>
+        </div>
+        <div class="eyebrow gap">AORUS GEFORCE RTX 5060 ELITE</div>
+        <svg class="art card-art" viewBox="0 0 560 130" id="card-art">
+          <rect class="bracket" x="4" y="14" width="16" height="104" rx="2"/>
+          <rect class="card-body" x="20" y="8" width="532" height="114" rx="8"/>
+          <g class="fins card-fins" id="card-fins"></g>
+          <rect class="card-plate" x="32" y="70" width="508" height="42" rx="5"/>
+          <rect id="gpu-glow" x="44" y="100" width="484" height="5" rx="2.5" filter="url(#glow)"/>
+          <rect id="gpu-stripe" x="44" y="100" width="484" height="5" rx="2.5"/>
+          <text class="art-txt big" x="58" y="94">GEFORCE RTX</text>
+          <text class="art-txt big brandtxt" x="400" y="94">AORUS</text>
+          <rect class="power" x="250" y="0" width="34" height="10" rx="2"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="select-panel">
+      <div class="sp-head">
+        <span class="eyebrow">CHỌN MỤC ĐỂ ĐIỀU CHỈNH</span>
+        <button class="pill-btn" id="btn-rescan">Quét lại kết nối</button>
+      </div>
+      <div class="sp-cols">
+        <div class="sp-col">
+          <div class="sp-title red">01 &nbsp;·&nbsp; B760M AORUS ELITE WIFI6E</div>
+          <button class="sp-row" data-page="led"><i class="dot" id="r-led-dot"></i><b>LED main</b><span id="r-led">–</span><em id="r-led-st">–</em><u>›</u></button>
+          <button class="sp-row" data-page="led"><i class="dot" id="r-ram-dot"></i><b>LED RAM</b><span id="r-ram">–</span><em id="r-ram-st">–</em><u>›</u></button>
+          <button class="sp-row" data-page="sensors"><i class="dot ok"></i><b>CPU</b><span id="r-cpu">–</span><em class="live">Trực tiếp</em><u>›</u></button>
+        </div>
+        <div class="sp-col">
+          <div class="sp-title orange">02 &nbsp;·&nbsp; AORUS RTX 5060 ELITE</div>
+          <button class="sp-row" data-page="led"><i class="dot" id="r-gpu-dot"></i><b>LED card</b><span id="r-gpu">–</span><em id="r-gpu-st">–</em><u>›</u></button>
+          <button class="sp-row" data-page="sensors"><i class="dot ok"></i><b>Cảm biến</b><span id="r-gpus">–</span><em class="live">Trực tiếp</em><u>›</u></button>
+          <button class="sp-row" data-page="settings"><i class="dot ok"></i><b>Cài đặt</b><span>Khởi động, cổng ARGB, thiết bị</span><em></em><u>›</u></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================ DEN LED ================================ -->
+  <section class="page" id="page-led" data-title="ĐÈN LED">
+    <div class="split">
+      <aside class="panel side-panel">
+        <div class="eyebrow">ĐỒNG BỘ · <span id="preview-hint"></span></div>
+        <div id="preview"></div>
+        <div class="minis">
+          <div><b id="m-cpu">–</b><span><i class="d-red"></i>CPU</span></div>
+          <div><b id="m-gpu">–</b><span><i class="d-orange"></i>GPU</span></div>
+          <div><b id="m-fps">–</b><span><i class="d-blue"></i>KHUNG/S</span></div>
+        </div>
+        <div class="eyebrow gap">THIẾT BỊ ĐỒNG BỘ</div>
+        <div class="dev-toggles">
+          <label class="dev-t"><span>Main · cổng ARGB + 12V</span><span class="toggle"><input type="checkbox" checked disabled><span></span></span></label>
+          <label class="dev-t"><span>RAM · 4 thanh ADATA</span><span class="toggle"><input type="checkbox" id="led-ram"><span></span></span></label>
+          <label class="dev-t"><span>Card · AORUS RTX 5060</span><span class="toggle"><input type="checkbox" id="led-gpu"><span></span></span></label>
+        </div>
+      </aside>
+
+      <div class="panel main-panel">
+        <div class="eyebrow">RGB FUSION · TOÀN HỆ THỐNG</div>
+        <h1 class="ptitle">Đèn LED</h1>
+        <div class="seg" id="mode-seg">
+          <button data-mode="effect">Hiệu ứng chip</button>
+          <button data-mode="direct">Hiệu ứng động</button>
+          <button data-mode="temp">Theo nhiệt độ</button>
+          <button data-mode="off">Tắt đèn</button>
+        </div>
+        <div class="row slider-row">
+          <label>Độ sáng</label>
+          <input type="range" id="brightness" min="0" max="100" step="1">
+          <output id="brightness-v"></output>
+        </div>
+
+        <div class="mode-panel" data-for="effect">
+          <p class="desc">Mỗi chip tự chạy hiệu ứng (main, RAM, card), app không tốn CPU. Riêng Sóng trên main do app vẽ.</p>
+          <div class="field-lbl">Hiệu ứng</div>
+          <div class="chips" id="effect-type">
+            <button data-v="static">Tĩnh</button>
+            <button data-v="pulse">Thở</button>
+            <button data-v="blink">Nhấp nháy</button>
+            <button data-v="cycle">Đổi màu</button>
+            <button data-v="wave">Sóng</button>
+          </div>
+          <div class="field-lbl">Màu sắc</div>
+          <div class="row">
+            <div class="swatches" data-target="effect.color"></div>
+            <input type="color" id="effect-color">
+          </div>
+          <div class="row slider-row" id="effect-speed-row">
+            <label>Tốc độ</label>
+            <input type="range" id="effect-speed" min="0" max="9" step="1">
+            <output id="effect-speed-v"></output>
+          </div>
+        </div>
+
+        <div class="mode-panel" data-for="direct">
+          <p class="desc">App vẽ từng LED trên các cổng ARGB (D_LED) khoảng 20 khung/giây. 12V, RAM và card dùng hiệu ứng gần nhất của chip.</p>
+          <div class="field-lbl">Hoạt ảnh</div>
+          <div class="chips" id="direct-anim">
+            <button data-v="solid">Màu tĩnh</button>
+            <button data-v="rainbow">Cầu vồng</button>
+            <button data-v="spectrum">Phổ màu</button>
+            <button data-v="breathe">Thở</button>
+            <button data-v="gradient">Chuyển 2 màu</button>
+          </div>
+          <div class="row" id="direct-c1-row">
+            <label>Màu 1</label>
+            <div class="swatches" data-target="direct.color"></div>
+            <input type="color" id="direct-color">
+          </div>
+          <div class="row" id="direct-c2-row">
+            <label>Màu 2</label>
+            <div class="swatches" data-target="direct.color2"></div>
+            <input type="color" id="direct-color2">
+          </div>
+          <div class="row slider-row" id="direct-speed-row">
+            <label>Tốc độ</label>
+            <input type="range" id="direct-speed" min="1" max="10" step="1">
+            <output id="direct-speed-v"></output>
+          </div>
+          <div class="headers" id="direct-headers"></div>
+        </div>
+
+        <div class="mode-panel" data-for="temp">
+          <p class="desc">Màu chuyển dần từ lạnh sang nóng theo nhiệt độ, áp cho cả main, RAM và card.</p>
+          <div class="field-lbl">Nguồn nhiệt</div>
+          <div class="chips" id="temp-source">
+            <button data-v="cpu">CPU</button>
+            <button data-v="gpu">GPU</button>
+            <button data-v="max">Cao nhất</button>
+          </div>
+          <div class="temp-bar">
+            <div class="grad" id="temp-grad"></div>
+            <div class="needle" id="temp-needle"><span id="temp-now">–</span></div>
+          </div>
+          <div class="grid2">
+            <div class="row"><label>Lạnh</label><input type="color" id="temp-cold">
+              <input type="number" id="temp-low" min="0" max="110"><span class="unit">°C</span></div>
+            <div class="row"><label>Nóng</label><input type="color" id="temp-hot">
+              <input type="number" id="temp-high" min="1" max="120"><span class="unit">°C</span></div>
+          </div>
+          <p class="note" id="temp-warn"></p>
+        </div>
+
+        <div class="mode-panel" data-for="off">
+          <p class="desc">Tắt toàn bộ đèn: main, RAM (màu đen) và card.</p>
+        </div>
+
+        <div class="footbar">
+          <span class="fb-state"><i></i>Áp dụng tức thì · <b>Đèn LED</b></span>
+          <span class="note" id="save-note"></span>
+          <button class="btn" id="btn-save-board" title="Chỉ ở chế độ Hiệu ứng chip">Lưu vào bo mạch</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================ CAM BIEN ================================ -->
+  <section class="page" id="page-sensors" data-title="CẢM BIẾN">
+    <div class="tiles">
+      <div class="tile" data-k="cpu_temp"><span><i class="d-red"></i>NHIỆT CPU</span><b>–</b><em>°C</em><canvas></canvas></div>
+      <div class="tile" data-k="cpu_load"><span><i class="d-blue"></i>TẢI CPU</span><b>–</b><em>%</em><canvas></canvas></div>
+      <div class="tile" data-k="gpu_temp"><span><i class="d-orange"></i>NHIỆT GPU</span><b>–</b><em>°C</em><canvas></canvas></div>
+      <div class="tile" data-k="gpu_load"><span><i class="d-green"></i>TẢI GPU</span><b>–</b><em>%</em><canvas></canvas></div>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <div class="eyebrow" id="cpu-name">CPU</div>
+        <dl class="kv">
+          <dt>Xung</dt><dd id="s-cpu_clock">–</dd>
+          <dt>Công suất</dt><dd id="s-cpu_power">–</dd>
+          <dt>RAM</dt><dd id="s-ram">–</dd>
+          <dt>Nguồn nhiệt độ</dt><dd id="s-cpu_src">–</dd>
+        </dl>
+      </div>
+      <div class="panel">
+        <div class="eyebrow" id="gpu-name">GPU</div>
+        <dl class="kv">
+          <dt>Xung</dt><dd id="s-gpu_clock">–</dd>
+          <dt>Công suất</dt><dd id="s-gpu_power">–</dd>
+          <dt>Quạt</dt><dd id="s-gpu_fan">–</dd>
+          <dt>VRAM</dt><dd id="s-gpu_mem">–</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================ CAI DAT ================================ -->
+  <section class="page" id="page-settings" data-title="CÀI ĐẶT">
+    <div class="grid2 top">
+      <div class="col">
+        <div class="panel">
+          <div class="eyebrow">CHUNG</div>
+          <label class="toggle"><input type="checkbox" id="opt-autostart"><span></span>Khởi động cùng Windows (ẩn dưới khay)</label>
+          <label class="toggle"><input type="checkbox" id="opt-tray"><span></span>Bấm đóng thì chạy nền dưới khay</label>
+          <div class="row actions"><button class="btn danger" id="btn-quit">Thoát hẳn RGBsync</button></div>
+        </div>
+        <div class="panel">
+          <div class="eyebrow">CỔNG ARGB TRÊN MAIN <span class="hint">· số LED từng cổng (tổng thiết bị nối tiếp)</span></div>
+          <div class="headers" id="cfg-headers"></div>
+        </div>
+        <div class="panel">
+          <div class="eyebrow">BỘ ĐIỀU KHIỂN MAIN <button class="pill-btn small" id="btn-reconnect">Kết nối lại</button></div>
+          <dl class="kv" id="dev-info"></dl>
+          <p class="note warn">GIGABYTE Control Center đã được tắt tự khởi động. Nếu mở lại GCC, hai app sẽ giành đèn.</p>
+        </div>
+      </div>
+      <div class="col">
+        <div class="panel">
+          <div class="eyebrow">LED CARD ĐỒ HOẠ <span class="hint" id="gpu-status">–</span></div>
+          <label class="toggle"><input type="checkbox" id="opt-gpu"><span></span>Đồng bộ đèn card theo chế độ đang chọn</label>
+          <p class="note">AORUS RTX 5060 dùng hiệu ứng có sẵn: Màu tĩnh, Thở, Nhấp nháy, Chuyển màu. Sóng/Cầu vồng trên card hiện Chuyển màu. Không lưu vào bộ nhớ card.</p>
+        </div>
+        <div class="panel">
+          <div class="eyebrow">LED RAM <span class="hint" id="ram-status">–</span></div>
+          <label class="toggle"><input type="checkbox" id="opt-ram"><span></span>Đồng bộ đèn RAM theo chế độ đang chọn</label>
+          <dl class="kv" id="ram-list"></dl>
+          <p class="note">RAM dùng hiệu ứng có sẵn của chip ENE (SMBus chậm, không vẽ từng LED): Cầu vồng, Phổ màu, Thở, Nhấp nháy, Màu tĩnh.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
