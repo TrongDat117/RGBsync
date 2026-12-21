@@ -13,6 +13,7 @@ mod lcd;
 mod lcd_draw;
 mod pawnio;
 mod sensors;
+mod superio;
 mod sys;
 mod ui;
 

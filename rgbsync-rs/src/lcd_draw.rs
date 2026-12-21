@@ -96,6 +96,8 @@ pub struct Data {
     pub ram_gb: Option<f32>,
     pub net_dn: Option<f32>,
     pub net_up: Option<f32>,
+    pub pump: Option<f32>,
+    pub fan_sys: Option<f32>,
     /// gio, phut, giay, ngay, thang, thu (0 = CN)
     pub time: (u16, u16, u16, u16, u16, u16),
     /// lich su 1 mau / giay, cu nhat truoc
@@ -117,7 +119,7 @@ pub struct Src {
 }
 
 /// Cac nguon so lieu chon duoc: (khoa, ten hien thi tieng Viet)
-pub const SOURCES: [(&str, &str); 15] = [
+pub const SOURCES: [(&str, &str); 17] = [
     ("cpu_t", "Nhiệt CPU"),
     ("gpu_t", "Nhiệt GPU"),
     ("ram_t", "Nhiệt RAM"),
@@ -133,6 +135,8 @@ pub const SOURCES: [(&str, &str); 15] = [
     ("ram_gb", "RAM (GB)"),
     ("net_dn", "Mạng tải xuống"),
     ("net_up", "Mạng tải lên"),
+    ("pump", "Bơm (CPU_FAN)"),
+    ("fan_sys", "Quạt hệ thống"),
 ];
 
 /// Nguon co lich su (dung cho do thi)
@@ -157,6 +161,8 @@ pub fn src(key: &str) -> Src {
         "ram_gb" => s("RAM", "GB", 64., 99., 99., 1),
         "net_dn" => s("DOWN", "MB/s", 100., 999., 999., 1),
         "net_up" => s("UP", "MB/s", 100., 999., 999., 1),
+        "pump" => s("PUMP", "RPM", 4000., 9999., 9999., 0),
+        "fan_sys" => s("FAN", "RPM", 2500., 9999., 9999., 0),
         _ => s("CPU", "°C", 100., 70., 85., 0),
     }
 }
@@ -178,6 +184,8 @@ impl Data {
             "ram_gb" => self.ram_gb,
             "net_dn" => self.net_dn,
             "net_up" => self.net_up,
+            "pump" => self.pump,
+            "fan_sys" => self.fan_sys,
             _ => self.cpu_t,
         }
     }
@@ -1176,7 +1184,7 @@ pub fn preset(name: &str) -> Vec<Widget> {
                 let b = match *s {
                     "cpu_t" => "cpu_l",
                     "gpu_t" => "gpu_l",
-                    "disk_t" => "gpu_fan",
+                    "disk_t" => "pump",
                     x => x,
                 };
                 v.push(wd("bar", 124, y + 6, 180, 36, b));

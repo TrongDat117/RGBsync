@@ -1891,7 +1891,28 @@ impl RgbApp {
                     ),
                     row(tr("Cao nhất 10 phút"), fmt(hist_max(&hist, |x| x.ram_l), 0, " %")),
                 ],
-            ));
+            ))
+            .child({
+                // quat tren main: chi hien cong co so doc
+                let mut rows: Vec<Div> = s
+                    .fans
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, v)| v.map(|r| row(crate::superio::FAN_NAMES[i], if r > 0.0 { format!("{r:.0} RPM") } else { tr("Đứng / không cắm").to_string() })))
+                    .collect();
+                if rows.is_empty() {
+                    rows.push(row(tr("Quạt"), if s.fan_err.is_empty() { "—".into() } else { s.fan_err.clone() }));
+                }
+                rows.push(row(tr("Mạng xuống · lên"), format!("{} · {}", fmt(s.net_down, 1, ""), fmt(s.net_up, 1, " MB/s"))));
+                card(
+                    tr("QUẠT · BƠM").into(),
+                    tr("Mainboard (CPU_FAN thường là bơm)").into(),
+                    s.fans[0].map(|v| format!("{v:.0}")).unwrap_or("—".into()),
+                    t.text,
+                    meter(s.fans[0], 4000., t.accent),
+                    rows,
+                )
+            });
 
         // ---- bieu do 10 phut
         let kinds = [(0u8, tr("Nhiệt độ")), (1, tr("Tải")), (2, tr("Ổ đĩa"))];

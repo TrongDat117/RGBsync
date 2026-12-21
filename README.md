@@ -18,6 +18,7 @@ Built and tested on exactly this rig:
 | **4× ADATA XPG SPECTRIX D41 DDR4** RAM | ENE `AUDA0-E6K5-0101` over SMBus (Intel i801) | 8 LEDs per stick, needs PawnIO + Admin |
 | **AORUS RTX 5060 ELITE 8G** graphics card | GPU internal I2C via NVAPI, address `0x75` | 6 hardware zones (3 fans, side LED, backplate) |
 | **Intel i5-14600K** CPU | MSR via PawnIO | Package temperature |
+| Board fan headers | ITE IT8689E SuperIO via PawnIO LpcIO (read-only) | RPM per header (CPU_FAN = AIO pump here) |
 | NVMe / SATA drives | `IOCTL_STORAGE_QUERY_PROPERTY` | Temperature, NVMe health (SMART) |
 | **Thermalright Frozen Warframe SE** AIO screen | USB HID `0416:5302`, 320×240 | Custom dashboard, image / GIF |
 
@@ -42,6 +43,7 @@ Other boards, RAM or cards may work if they use the same chips (IT5711/IT8297, E
 - GPU (NVML): temperature, load, fan, power, clock, VRAM.
 - RAM: usage, top 5 memory users, per-stick temperature (if the sticks have a TSOD sensor).
 - Drives: temperature, NVMe health (% life used, spare, power-on hours, TB written, errors), space per volume.
+- Board fans: RPM of every connected header (read-only from the IT8689E, never touches fan control); network down / up.
 - Temperature chart for the last 10 minutes.
 
 ### Cooler screen (Thermalright Frozen Warframe SE)
@@ -127,7 +129,8 @@ rgbsync-rs/
   src/fusion2.rs      RGB Fusion 2 driver (HID feature report 0xCC)
   src/ene_ram.rs      ENE RAM LED driver over SMBus
   src/gpu_led.rs      Gigabyte RTX 50 card LEDs via NVAPI I2C
-  src/pawnio.rs       PawnIOLib: IntelMSR + SmbusI801 modules
+  src/pawnio.rs       PawnIOLib: IntelMSR + SmbusI801 modules, LpcIO
+  src/superio.rs      board fan RPM from the ITE IT8689E (read-only)
   src/sensors.rs      CPU/RAM (sysinfo), GPU (NVML), CPU temp (MSR), RAM temp (TSOD), network
   src/disks.rs        drives: temperature, NVMe SMART, volumes
   src/lcd.rs          cooler screen: USB protocol, image / GIF decoding, screen thread, rotation, schedule
@@ -137,7 +140,7 @@ rgbsync-rs/
   src/ui/lcd_text.rs  text input field (Windows IME)
   src/icons.rs        SVG icons
   assets/             Chakra Petch font (OFL), app icon, empty placeholders for product photos
-  pawnio/             signed PawnIO modules (IntelMSR, SmbusI801)
+  pawnio/             signed PawnIO modules (IntelMSR, SmbusI801, LpcIO), LGPL-2.1
 tools/
   make_icon.py        draws the app icon (assets/app.ico)
   ram_photo.py        straightens a RAM photo to a front view and cuts out the diffuser
@@ -150,7 +153,7 @@ PRODUCT.md            UI design direction
 ## Credits
 
 - LED protocols based on [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (RGB Fusion 2, ENE SMBus, Gigabyte RTX 50) and [GLACIS](https://github.com/hieu101193-eng/GLACIS).
-- [PawnIO](https://github.com/namazso/PawnIO) and its modules by namazso.
+- [PawnIO](https://github.com/namazso/PawnIO) and its [modules](https://github.com/namazso/PawnIO.Modules) by namazso (modules: LGPL-2.1). Fan register layout from [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor).
 - Cooler screen protocol from [linux-thermalright-lcd-control](https://github.com/rejeb/linux-thermalright-lcd-control) (Apache-2.0).
 - [Chakra Petch](https://fonts.google.com/specimen/Chakra+Petch) font, SIL Open Font License (`assets/fonts/OFL.txt`).
 - Product names and images belong to Gigabyte / AORUS and ADATA / XPG. Personal project, not affiliated with any of them.

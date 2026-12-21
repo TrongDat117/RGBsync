@@ -33,6 +33,9 @@ pub struct Snapshot {
     /// mang: MB/s nhan / gui (tong cac card)
     pub net_down: Option<f32>,
     pub net_up: Option<f32>,
+    /// quat tren main (RPM) theo superio::FAN_NAMES; None = cong tat
+    pub fans: [Option<f32>; 6],
+    pub fan_err: String,
 }
 
 /// 1 mau lich su moi giay (NaN = khong co)
@@ -153,6 +156,18 @@ fn run(snap: Arc<RwLock<Snapshot>>, extra: Arc<RwLock<Extra>>, stop: Arc<AtomicB
         }
     }
     let msr = msr.ok();
+    let fan_chip = crate::superio::IteFans::open();
+    match &fan_chip {
+        Ok(f) => {
+            let r = f.rpm();
+            crate::config::log(&format!("SuperIO 0x{:04X}: {:?}", f.chip, r));
+        }
+        Err(e) => {
+            crate::config::log(&format!("SuperIO: {e:#}"));
+            snap.write().fan_err = e.to_string();
+        }
+    }
+    let fan_chip = fan_chip.ok();
     let mut ts = RamTs::open();
     let dev = nvml.as_ref().and_then(|n| n.device_by_index(0).ok());
     let mut nets = sysinfo::Networks::new_with_refreshed_list().ok();
@@ -171,6 +186,9 @@ fn run(snap: Arc<RwLock<Snapshot>>, extra: Arc<RwLock<Extra>>, stop: Arc<AtomicB
             s.ram_total_gb = Some(total / 1073741824.0);
         }
         s.cpu_temp = msr.as_ref().and_then(|m| m.package_temp());
+        if let Some(f) = &fan_chip {
+            s.fans = f.rpm();
+        }
         let dt = net_t.elapsed().as_secs_f32().max(0.2);
         net_t = std::time::Instant::now();
         if let Some(n) = nets.as_mut() {

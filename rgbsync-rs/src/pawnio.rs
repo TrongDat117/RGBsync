@@ -119,16 +119,19 @@ const SMBUS_WORD_DATA: u64 = 3;
 const READ: u64 = 1;
 const WRITE: u64 = 0;
 
-/// Mutex dung chung voi cac app khac (HWiNFO, LHM...) khi dung bus SMBus.
-struct SmbusMutex(windows::Win32::Foundation::HANDLE);
+/// Mutex dung chung voi cac app khac (HWiNFO, LHM...) khi dung bus SMBus / ISA.
+pub(crate) struct SmbusMutex(windows::Win32::Foundation::HANDLE);
 
 impl SmbusMutex {
     fn acquire() -> Option<Self> {
+        Self::named(windows::core::w!("Global\\Access_SMBUS.HTP.Method"))
+    }
+
+    pub(crate) fn named(name: windows::core::PCWSTR) -> Option<Self> {
         use windows::Win32::System::Threading::{CreateMutexW, WaitForSingleObject};
-        use windows::core::w;
         use windows::Win32::Foundation::{CloseHandle, WAIT_ABANDONED, WAIT_OBJECT_0};
         unsafe {
-            let h = CreateMutexW(None, false, w!("Global\\Access_SMBUS.HTP.Method")).ok()?;
+            let h = CreateMutexW(None, false, name).ok()?;
             let r = WaitForSingleObject(h, 1000);
             if r == WAIT_OBJECT_0 || r == WAIT_ABANDONED {
                 Some(Self(h))

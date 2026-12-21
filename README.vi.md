@@ -18,6 +18,7 @@ App được viết và kiểm tra cho đúng bộ máy này:
 | RAM **4× ADATA XPG SPECTRIX D41 DDR4** | ENE `AUDA0-E6K5-0101` qua SMBus (Intel i801) | 8 LED/thanh, cần PawnIO + quyền Admin |
 | Card **AORUS RTX 5060 ELITE 8G** | I2C nội bộ GPU qua NVAPI, địa chỉ `0x75` | 6 vùng phần cứng (3 quạt, LED cạnh, backplate) |
 | CPU **Intel i5-14600K** | MSR qua PawnIO | Nhiệt độ package |
+| Cổng quạt trên main | SuperIO ITE IT8689E qua PawnIO LpcIO (chỉ đọc) | Vòng quay từng cổng (máy này CPU_FAN là bơm tản nước) |
 | Ổ đĩa NVMe / SATA | `IOCTL_STORAGE_QUERY_PROPERTY` | Nhiệt độ, sức khoẻ NVMe (SMART) |
 | Màn hình tản nước **Thermalright Frozen Warframe SE** | USB HID `0416:5302`, 320×240 | Tự thiết kế màn hình, ảnh / GIF |
 
@@ -42,6 +43,7 @@ Main/RAM/card khác có thể chạy nếu dùng cùng chip (IT5711/IT8297, ENE,
 - GPU (NVML): nhiệt, tải, quạt, công suất, xung, VRAM.
 - RAM: dung lượng dùng, 5 chương trình ăn RAM nhất, nhiệt từng thanh (nếu thanh có cảm biến TSOD).
 - Ổ đĩa: nhiệt, sức khoẻ NVMe (% tuổi thọ, dự phòng, giờ chạy, TB đã ghi, lỗi), dung lượng từng phân vùng.
+- Quạt mainboard: vòng quay từng cổng có cắm (chỉ đọc chip IT8689E, không đụng vào điều khiển quạt); mạng tải xuống / lên.
 - Biểu đồ nhiệt 10 phút gần nhất.
 
 ### Màn hình tản nước (Thermalright Frozen Warframe SE)
@@ -126,7 +128,8 @@ rgbsync-rs/
   src/fusion2.rs      driver RGB Fusion 2 (HID feature report 0xCC)
   src/ene_ram.rs      driver LED RAM ENE qua SMBus
   src/gpu_led.rs      LED card Gigabyte RTX 50 qua NVAPI I2C
-  src/pawnio.rs       PawnIOLib: module IntelMSR + SmbusI801
+  src/pawnio.rs       PawnIOLib: module IntelMSR + SmbusI801, LpcIO
+  src/superio.rs      vòng quay quạt trên main từ chip ITE IT8689E (chỉ đọc)
   src/sensors.rs      CPU/RAM (sysinfo), GPU (NVML), nhiệt CPU (MSR), nhiệt RAM (TSOD)
   src/disks.rs        ổ đĩa: nhiệt, SMART NVMe, phân vùng
   src/lcd.rs          màn hình tản: giao thức USB, giải mã ảnh / GIF, luồng gửi, xoay vòng, lịch tắt
@@ -137,7 +140,7 @@ rgbsync-rs/
   src/icons.rs        icon SVG
   src/i18n.rs         bảng dịch Việt → Anh
   assets/             font Chakra Petch (OFL), icon app, ảnh trống thay ảnh sản phẩm (placeholder/)
-  pawnio/             module PawnIO đã ký (IntelMSR, SmbusI801)
+  pawnio/             module PawnIO đã ký (IntelMSR, SmbusI801, LpcIO), LGPL-2.1
 tools/
   make_icon.py        vẽ icon app (assets/app.ico)
   ram_photo.py        nắn phẳng ảnh RAM thành ảnh chính diện, khoét phần tản quang
@@ -150,7 +153,7 @@ PRODUCT.md            định hướng thiết kế giao diện
 ## Ghi công
 
 - Giao thức LED tham khảo từ [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (RGB Fusion 2, ENE SMBus, Gigabyte RTX 50) và [GLACIS](https://github.com/hieu101193-eng/GLACIS).
-- [PawnIO](https://github.com/namazso/PawnIO) và các module của namazso.
+- [PawnIO](https://github.com/namazso/PawnIO) và [các module](https://github.com/namazso/PawnIO.Modules) của namazso (module: LGPL-2.1). Cách đọc thanh ghi quạt theo [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor).
 - Giao thức màn hình tản lấy từ [linux-thermalright-lcd-control](https://github.com/rejeb/linux-thermalright-lcd-control) (Apache-2.0).
 - Font [Chakra Petch](https://fonts.google.com/specimen/Chakra+Petch) — SIL Open Font License (`assets/fonts/OFL.txt`).
 - Tên và hình ảnh sản phẩm thuộc Gigabyte / AORUS và ADATA / XPG. Dự án cá nhân, không liên quan tới các hãng.
