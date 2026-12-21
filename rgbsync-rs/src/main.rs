@@ -173,12 +173,12 @@ fn main() {
                 }
                 if quit {
                     eng2.shutdown();
-                    let _ = cx.update(|cx| cx.quit());
+                    cx.update(|cx| cx.quit());
                     break;
                 }
                 if show {
                     let e = eng2.clone();
-                    let _ = cx.update(|cx| open_main_window(e, cx));
+                    cx.update(|cx| open_main_window(e, cx));
                 }
             }
         })

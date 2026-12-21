@@ -145,11 +145,10 @@ fn run(snap: Arc<RwLock<Snapshot>>, extra: Arc<RwLock<Extra>>, stop: Arc<AtomicB
         let mut s = snap.write();
         sys.refresh_cpu_all();
         s.cpu_name = sys.cpus().first().map(|c| c.brand().trim().to_string()).unwrap_or_default();
-        if let Some(n) = &nvml {
-            if let Ok(d) = n.device_by_index(0) {
+        if let Some(n) = &nvml
+            && let Ok(d) = n.device_by_index(0) {
                 s.gpu_name = d.name().unwrap_or_default();
             }
-        }
         if let Err(e) = &msr {
             s.cpu_temp_err = e.to_string();
             crate::config::log(&format!("MSR: {e}"));
@@ -209,18 +208,17 @@ fn run(snap: Arc<RwLock<Snapshot>>, extra: Arc<RwLock<Extra>>, stop: Arc<AtomicB
             }
         }
         // nhiet RAM: 5 s / lan
-        if tick % 5 == 0 {
-            if let Some(r) = ts.as_mut() {
+        if tick.is_multiple_of(5)
+            && let Some(r) = ts.as_mut() {
                 s.ram_temps = r.read();
             }
-        }
         // o dia: 10 s / lan (IOCTL nhe)
-        if tick % 10 == 0 {
+        if tick.is_multiple_of(10) {
             let d = crate::disks::scan(&volumes(&mut dl));
             extra.write().disks = d;
         }
         // tien trinh: chi khi dang xem trang Cam bien, 3 s / lan
-        if want.load(Ordering::Relaxed) && tick % 3 == 0 {
+        if want.load(Ordering::Relaxed) && tick.is_multiple_of(3) {
             let p = top_procs(&mut sys);
             extra.write().procs = p;
         }

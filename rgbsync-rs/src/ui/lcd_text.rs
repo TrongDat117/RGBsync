@@ -106,12 +106,11 @@ impl RgbApp {
         match key {
             "enter" => self.lcd_text_commit(),
             "escape" => self.lcd_text_cancel(),
-            "backspace" => {
-                if te.marked.is_none() {
+            "backspace"
+                if te.marked.is_none() => {
                     te.buf.pop();
                     self.lcd_text_apply(false);
                 }
-            }
             _ => {}
         }
         true

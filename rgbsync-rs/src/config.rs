@@ -310,11 +310,10 @@ impl Config {
     pub fn save(&self) {
         let p = dir().join("config.json");
         let tmp = p.with_extension("json.tmp");
-        if let Ok(s) = serde_json::to_string_pretty(self) {
-            if std::fs::write(&tmp, s).is_ok() {
+        if let Ok(s) = serde_json::to_string_pretty(self)
+            && std::fs::write(&tmp, s).is_ok() {
                 let _ = std::fs::rename(&tmp, &p);
             }
-        }
     }
 }
 

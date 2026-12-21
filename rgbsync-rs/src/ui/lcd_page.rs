@@ -102,16 +102,14 @@ impl RgbApp {
     /// Ve lai anh xem truoc (goi trong render khi dang o trang nay)
     pub(super) fn refresh_lcd_preview(&mut self, cfg: &Config, window: &mut Window, cx: &mut Context<Self>) {
         let mut lc = cfg.lcd.clone();
-        if let Some(d) = &self.lcd_drag {
-            if let Some(w) = lc.widgets.get_mut(d.idx) {
+        if let Some(d) = &self.lcd_drag
+            && let Some(w) = lc.widgets.get_mut(d.idx) {
                 [w.x, w.y, w.w, w.h] = d.cur;
             }
-        }
-        if let Some(sc) = &self.lcd_scrub {
-            if let Some(w) = lc.widgets.get_mut(sc.i) {
+        if let Some(sc) = &self.lcd_scrub
+            && let Some(w) = lc.widgets.get_mut(sc.i) {
                 (sc.put)(w, sc.cur);
             }
-        }
         let data = {
             let s = self.eng.sensors();
             let e = self.eng.sensors.extra.read();
@@ -120,7 +118,7 @@ impl RgbApp {
         self.ensure_lcd_thumbs(&lc.palette, window, cx);
         let cv = crate::lcd::compose(&lc, &data, self.t0.elapsed().as_millis() as u64);
         let mut buf = Vec::with_capacity(LW * LH * 4);
-        for p in cv.px.chunks_exact(3) {
+        for p in cv.px.as_chunks::<3>().0 {
             buf.extend_from_slice(&[p[2], p[1], p[0], 255]);
         }
         let Some(img) = image::RgbaImage::from_raw(LW as u32, LH as u32, buf) else { return };
@@ -256,8 +254,8 @@ impl RgbApp {
     fn lcd_import(&mut self, cx: &mut Context<Self>) {
         let rx = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some(tr("Mở bố cục").into()) });
         cx.spawn(async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = rx.await {
-                if let Some(p) = paths.first().cloned() {
+            if let Ok(Ok(Some(paths))) = rx.await
+                && let Some(p) = paths.first().cloned() {
                     let r = std::fs::read_to_string(&p).map_err(anyhow::Error::from).and_then(|s| serde_json::from_str::<crate::config::SavedLayout>(&s).map_err(Into::into));
                     let _ = this.update(cx, |v, cx| {
                         match r {
@@ -277,7 +275,6 @@ impl RgbApp {
                         cx.notify();
                     });
                 }
-            }
         })
         .detach();
     }
@@ -356,8 +353,8 @@ impl RgbApp {
     }
 
     fn lcd_scrub_end(&mut self) {
-        if let Some(sc) = self.lcd_scrub.take() {
-            if sc.cur != sc.v0 {
+        if let Some(sc) = self.lcd_scrub.take()
+            && sc.cur != sc.v0 {
                 let (i, v, put) = (sc.i, sc.cur, sc.put);
                 self.lcd_edit(move |c| {
                     if let Some(w) = c.lcd.widgets.get_mut(i) {
@@ -365,7 +362,6 @@ impl RgbApp {
                     }
                 });
             }
-        }
     }
 
     fn lcd_delete(&mut self, i: usize) {
@@ -391,8 +387,8 @@ impl RgbApp {
     }
 
     fn lcd_commit_drag(&mut self) {
-        if let Some(d) = self.lcd_drag.take() {
-            if d.cur != d.r0 {
+        if let Some(d) = self.lcd_drag.take()
+            && d.cur != d.r0 {
                 let (i, r) = (d.idx, d.cur);
                 self.lcd_edit(move |c| {
                     if let Some(w) = c.lcd.widgets.get_mut(i) {
@@ -400,7 +396,6 @@ impl RgbApp {
                     }
                 });
             }
-        }
     }
 
     fn lcd_drag_to(&mut self, pos: Point<Pixels>) {
@@ -468,15 +463,14 @@ impl RgbApp {
             prompt: Some(tr("Chọn ảnh / GIF").into()),
         });
         cx.spawn(async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = rx.await {
-                if let Some(p) = paths.first() {
+            if let Ok(Ok(Some(paths))) = rx.await
+                && let Some(p) = paths.first() {
                     let p = p.display().to_string();
                     let _ = this.update(cx, |v, cx| {
                         v.lcd_set_media(p);
                         cx.notify();
                     });
                 }
-            }
         })
         .detach();
     }
@@ -509,16 +503,14 @@ impl RgbApp {
         let st = self.eng.status();
         let lc = &cfg.lcd;
         let mut ws = lc.widgets.clone();
-        if let Some(d) = &self.lcd_drag {
-            if let Some(w) = ws.get_mut(d.idx) {
+        if let Some(d) = &self.lcd_drag
+            && let Some(w) = ws.get_mut(d.idx) {
                 [w.x, w.y, w.w, w.h] = d.cur;
             }
-        }
-        if let Some(sc) = &self.lcd_scrub {
-            if let Some(w) = ws.get_mut(sc.i) {
+        if let Some(sc) = &self.lcd_scrub
+            && let Some(w) = ws.get_mut(sc.i) {
                 (sc.put)(w, sc.cur);
             }
-        }
         let sel = self.lcd_sel.filter(|&i| i < ws.len());
         let media_err = crate::lcd::media().lock().err.clone();
 
@@ -1143,6 +1135,7 @@ impl RgbApp {
     }
 
     /// Cong tac bat / tat cho 1 thuoc tinh cua thanh phan (co ghi lich su)
+    #[allow(clippy::too_many_arguments)]
     fn lcd_flag(&self, t: &Theme, id: &'static str, name: &str, on: bool, i: usize, flip: fn(&mut Widget), cx: &mut Context<Self>) -> Div {
         div().flex().items_center().gap(px(4.)).child(row_name(t, name)).child(
             div()

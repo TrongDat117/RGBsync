@@ -128,8 +128,8 @@ fn read_disk(i: u32) -> Option<Disk> {
 
     // nhiet do (chung cho NVMe va da so o SATA)
     let mut t = vec![0u8; 256];
-    if let Some(n) = ioctl(&h, IOCTL_STORAGE_QUERY_PROPERTY, &query(PROP_DEVICE_TEMPERATURE), &mut t) {
-        if n >= 28 && u16le(&t, 12) > 0 {
+    if let Some(n) = ioctl(&h, IOCTL_STORAGE_QUERY_PROPERTY, &query(PROP_DEVICE_TEMPERATURE), &mut t)
+        && n >= 28 && u16le(&t, 12) > 0 {
             let v = i16::from_le_bytes([t[26], t[27]]);
             if (1..150).contains(&v) {
                 d.temp = Some(v as f32);
@@ -139,7 +139,6 @@ fn read_disk(i: u32) -> Option<Disk> {
                 d.warn_temp = Some(w as f32);
             }
         }
-    }
 
     // NVMe SMART / Health log (log page 0x02)
     if d.nvme {

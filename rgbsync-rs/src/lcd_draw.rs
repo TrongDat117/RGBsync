@@ -264,7 +264,7 @@ impl Canvas {
     }
 
     pub fn fill(&mut self, c: C3) {
-        for p in self.px.chunks_exact_mut(3) {
+        for p in self.px.as_chunks_mut::<3>().0 {
             p.copy_from_slice(&c);
         }
     }
@@ -299,6 +299,7 @@ impl Canvas {
     }
 
     /// Tam vat 2 goc (tren-trai, duoi-phai) kieu mecha: nen + vien + vach o goc vat.
+    #[allow(clippy::too_many_arguments)]
     pub fn plate(&mut self, x0: i32, y0: i32, w: i32, h: i32, fill: C3, fill_a: f32, edge: C3, seam: C3) {
         let cut = (w.min(h) as f32 * 0.16).clamp(4.0, 16.0);
         let (fx0, fy0, fx1, fy1) = (x0 as f32, y0 as f32, (x0 + w) as f32, (y0 + h) as f32);
@@ -310,8 +311,8 @@ impl Canvas {
                     py - fy0,
                     fx1 - px,
                     fy1 - py,
-                    ((px - fx0) + (py - fy0) - cut) / 1.4142,
-                    ((fx1 - px) + (fy1 - py) - cut) / 1.4142,
+                    ((px - fx0) + (py - fy0) - cut) / std::f32::consts::SQRT_2,
+                    ((fx1 - px) + (fy1 - py) - cut) / std::f32::consts::SQRT_2,
                 ];
                 let m = d.iter().cloned().fold(f32::MAX, f32::min);
                 if m <= 0.0 {
@@ -329,6 +330,7 @@ impl Canvas {
     }
 
     /// Cung tron tu goc a0 toi a1 (radian, 0 = ben phai, tang theo chieu kim dong ho)
+    #[allow(clippy::too_many_arguments)]
     pub fn arc(&mut self, cx: f32, cy: f32, r: f32, thick: f32, a0: f32, a1: f32, c: C3, a: f32) {
         let (ri, ro) = (r - thick / 2.0, r + thick / 2.0);
         let x0 = (cx - ro - 1.0).floor() as i32;
@@ -355,6 +357,7 @@ impl Canvas {
     }
 
     /// Doan thang day `th`, khu rang cua
+    #[allow(clippy::too_many_arguments)]
     pub fn line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, th: f32, c: C3, a: f32) {
         let (minx, maxx) = (x0.min(x1) - th, x0.max(x1) + th);
         let (miny, maxy) = (y0.min(y1) - th, y0.max(y1) + th);
@@ -421,6 +424,7 @@ impl Canvas {
     }
 
     /// Chu vua khung: co chu = h, thu nho neu tran ngang. align: 0 trai, 1 giua, 2 phai
+    #[allow(clippy::too_many_arguments)]
     pub fn text_fit(&mut self, s: &str, x: f32, y: f32, w: f32, h: f32, c: C3, b: bool, align: u8) -> f32 {
         let mut size = h;
         let tw = self.text_w(s, size, b);
@@ -507,7 +511,7 @@ pub fn styles(kind: &str) -> &'static [(&'static str, &'static str)] {
     }
 }
 
-fn style_of<'a>(w: &'a Widget) -> &'a str {
+fn style_of(w: &Widget) -> &str {
     if w.style.is_empty() { styles(&w.kind).first().map(|s| s.0).unwrap_or("") } else { w.style.as_str() }
 }
 
