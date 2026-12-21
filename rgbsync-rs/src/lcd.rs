@@ -74,7 +74,7 @@ pub struct Media {
     path: String,
     frames: Vec<(image::RgbImage, u32)>,
     total_ms: u32,
-    sized: std::collections::HashMap<(i32, i32), Vec<Vec<u8>>>,
+    sized: std::collections::HashMap<(i32, i32, bool), Vec<Vec<u8>>>,
     pub err: String,
 }
 
@@ -108,8 +108,8 @@ impl Media {
         self.frames.iter().map(|f| f.1).min().unwrap_or(100)
     }
 
-    /// Khung hinh tai thoi diem `ms`, phong to/cat cho vua w x h (kieu "cover").
-    pub fn frame(&mut self, ms: u64, w: i32, h: i32) -> Option<&[u8]> {
+    /// Khung hinh tai thoi diem `ms`, co ve w x h: `fit` = vua khung (khong cat, vien den), con lai phu kin (cat bot).
+    pub fn frame(&mut self, ms: u64, w: i32, h: i32, fit: bool) -> Option<&[u8]> {
         if self.frames.is_empty() || w <= 0 || h <= 0 {
             return None;
         }
@@ -122,14 +122,14 @@ impl Media {
             }
             t -= f.1;
         }
-        if !self.sized.contains_key(&(w, h)) {
+        if !self.sized.contains_key(&(w, h, fit)) {
             if self.sized.len() > 3 {
                 self.sized.clear();
             }
-            let v = self.frames.iter().map(|(img, _)| cover(img, w as u32, h as u32)).collect();
-            self.sized.insert((w, h), v);
+            let v = self.frames.iter().map(|(img, _)| if fit { contain(img, w as u32, h as u32) } else { cover(img, w as u32, h as u32) }).collect();
+            self.sized.insert((w, h, fit), v);
         }
-        self.sized.get(&(w, h)).and_then(|v| v.get(idx)).map(|v| v.as_slice())
+        self.sized.get(&(w, h, fit)).and_then(|v| v.get(idx)).map(|v| v.as_slice())
     }
 }
 
@@ -141,12 +141,28 @@ fn cover(img: &image::RgbImage, w: u32, h: u32) -> Vec<u8> {
     image::imageops::resize(&crop, w, h, image::imageops::FilterType::Triangle).into_raw()
 }
 
+/// Thu nho cho lot vua w x h, giu ti le, phan thua de den (den = trong suot khi ve)
+fn contain(img: &image::RgbImage, w: u32, h: u32) -> Vec<u8> {
+    let (iw, ih) = img.dimensions();
+    let s = (w as f32 / iw as f32).min(h as f32 / ih as f32);
+    let (rw, rh) = (((iw as f32 * s) as u32).clamp(1, w), ((ih as f32 * s) as u32).clamp(1, h));
+    let small = image::imageops::resize(img, rw, rh, image::imageops::FilterType::Triangle);
+    let mut out = image::RgbImage::new(w, h);
+    image::imageops::overlay(&mut out, &small, ((w - rw) / 2) as i64, ((h - rh) / 2) as i64);
+    out.into_raw()
+}
+
 fn decode(path: &str) -> Result<Vec<(image::RgbImage, u32)>> {
     use image::AnimationDecoder;
     let fit = |i: image::RgbaImage| {
         let i = image::DynamicImage::ImageRgba8(i);
         let i = if i.width() > 640 || i.height() > 480 { i.thumbnail(640, 480) } else { i };
-        i.to_rgb8()
+        let mut o = image::RgbImage::new(i.width(), i.height());
+        for (d, s) in o.pixels_mut().zip(i.to_rgba8().pixels()) {
+            let a = s[3] as u32;
+            *d = image::Rgb([(s[0] as u32 * a / 255) as u8, (s[1] as u32 * a / 255) as u8, (s[2] as u32 * a / 255) as u8]);
+        }
+        o
     };
     let delay = |d: image::Delay| {
         let (n, dn) = d.numer_denom_ms();
@@ -237,7 +253,8 @@ pub fn compose(cfg: &crate::config::LcdCfg, d: &crate::lcd_draw::Data, ms: u64) 
     let mut m = media().lock();
     m.load(&cfg.media);
     // giai ma truoc cac khung cho tung widget media
-    let frames: Vec<Option<Vec<u8>>> = cfg.widgets.iter().map(|w| if w.kind == "media" { m.frame(ms, w.w, w.h).map(|f| f.to_vec()) } else { None }).collect();
+    let frames: Vec<Option<Vec<u8>>> =
+        cfg.widgets.iter().map(|w| if w.kind == "media" { m.frame(ms, w.w, w.h, w.style == "fit").map(|f| f.to_vec()) } else { None }).collect();
     drop(m);
     let mut d = d.clone();
     d.t = ms as f32 / 1000.0;

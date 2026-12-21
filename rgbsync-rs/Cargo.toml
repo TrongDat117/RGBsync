@@ -10,6 +10,7 @@ dirs = "7.0.0"
 gpui = "0.3.0"
 gpui_platform = "0.3.0"
 hidapi = "2.6.7"
+resvg = { version = "0.49", default-features = false }
 image = { version = "0.25.10", default-features = false, features = ["gif", "png", "jpeg", "webp"] }
 libloading = "0.9.1"
 nvml-wrapper = "0.13.0"

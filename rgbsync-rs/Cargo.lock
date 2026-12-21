@@ -4389,6 +4389,7 @@ dependencies = [
  "libloading 0.9.1",
  "nvml-wrapper",
  "parking_lot 0.13.0",
+ "resvg",
  "serde",
  "serde_json",
  "sysinfo 0.40.5",

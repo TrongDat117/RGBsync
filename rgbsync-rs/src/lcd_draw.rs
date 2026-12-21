@@ -436,8 +436,49 @@ impl Canvas {
         size
     }
 
-    /// Dan anh RGB (da dung kich thuoc w x h) vao (x, y)
-    pub fn blit(&mut self, src: &[u8], x0: i32, y0: i32, w: i32, h: i32) {
+    /// To da giac (khu rang cua 4x4 mau/diem); mau theo tung diem qua `col(x, y)`
+    pub fn poly_with(&mut self, pts: &[(f32, f32)], col: impl Fn(f32, f32) -> C3, a: f32) {
+        if pts.len() < 3 {
+            return;
+        }
+        let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+        for &(x, y) in pts {
+            x0 = x0.min(x);
+            y0 = y0.min(y);
+            x1 = x1.max(x);
+            y1 = y1.max(y);
+        }
+        let inside = |px: f32, py: f32| {
+            let mut c = false;
+            let mut j = pts.len() - 1;
+            for i in 0..pts.len() {
+                let ((xi, yi), (xj, yj)) = (pts[i], pts[j]);
+                if (yi > py) != (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi {
+                    c = !c;
+                }
+                j = i;
+            }
+            c
+        };
+        for y in (y0.floor() as i32).max(0)..(y1.ceil() as i32).min(H as i32) {
+            for x in (x0.floor() as i32).max(0)..(x1.ceil() as i32).min(W as i32) {
+                let mut n = 0;
+                for sy in 0..4 {
+                    for sx in 0..4 {
+                        if inside(x as f32 + (sx as f32 + 0.5) / 4.0, y as f32 + (sy as f32 + 0.5) / 4.0) {
+                            n += 1;
+                        }
+                    }
+                }
+                if n > 0 {
+                    self.blend(x, y, col(x as f32, y as f32), a * n as f32 / 16.0);
+                }
+            }
+        }
+    }
+
+    /// Dan anh RGB (da dung kich thuoc w x h) vao (x, y); `key_black`: diem den coi la trong suot
+    pub fn blit(&mut self, src: &[u8], x0: i32, y0: i32, w: i32, h: i32, key_black: bool) {
         for y in 0..h {
             let ty = y0 + y;
             if ty < 0 || ty >= H as i32 {
@@ -449,6 +490,9 @@ impl Canvas {
                     continue;
                 }
                 let s = ((y * w + x) * 3) as usize;
+                if key_black && src[s] < 8 && src[s + 1] < 8 && src[s + 2] < 8 {
+                    continue;
+                }
                 let d = (ty as usize * W + tx as usize) * 3;
                 self.px[d..d + 3].copy_from_slice(&src[s..s + 3]);
             }
@@ -479,6 +523,7 @@ pub fn styles(kind: &str) -> &'static [(&'static str, &'static str)] {
             ("dual", "Vòng đôi"),
         ],
         "info" => &[("cpu", "CPU"), ("gpu", "GPU")],
+        "media" => &[("cover", "Phủ kín"), ("fit", "Vừa khung (logo)")],
         "value" => &[("label", "Nhãn trên"), ("big", "Số lớn giữa"), ("hud", "Khung HUD"), ("tile", "Ô màu")],
         "bar" => &[("seg", "Chia đoạn"), ("solid", "Liền"), ("grad", "Chuyển sắc"), ("vert", "Đứng")],
         "graph" => &[("area", "Vùng tô"), ("line", "Đường"), ("cols", "Cột")],
@@ -493,7 +538,15 @@ pub fn styles(kind: &str) -> &'static [(&'static str, &'static str)] {
             ("fire", "Lửa"),
             ("plasma", "Plasma"),
         ],
-        "deco" => &[("corners", "Góc HUD"), ("grid", "Lưới kỹ thuật"), ("hex", "Tổ ong"), ("scan", "Vạch quét"), ("spin", "Vòng xoay"), ("line", "Đường kẻ")],
+        "deco" => &[
+            ("brand", "Logo AORUS"),
+            ("corners", "Góc HUD"),
+            ("grid", "Lưới kỹ thuật"),
+            ("hex", "Tổ ong"),
+            ("scan", "Vạch quét"),
+            ("spin", "Vòng xoay"),
+            ("line", "Đường kẻ"),
+        ],
         _ => &[],
     }
 }
@@ -504,7 +557,7 @@ fn style_of(w: &Widget) -> &str {
 
 /// Thanh phan can ve lai nhanh (hieu ung chay / dong ho co giay)
 pub fn wants_fast(ws: &[Widget]) -> bool {
-    ws.iter().any(|w| w.kind == "fx" || (w.kind == "deco" && matches!(style_of(w), "scan" | "spin")))
+    ws.iter().any(|w| w.kind == "fx" || (w.kind == "deco" && matches!(style_of(w), "scan" | "spin" | "brand")))
 }
 pub fn wants_seconds(ws: &[Widget]) -> bool {
     ws.iter().any(|w| w.kind == "clock" && matches!(style_of(w), "hms" | "analog"))
@@ -555,7 +608,7 @@ pub fn draw_widget(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, media: Op
     let st = style_of(w);
     match w.kind.as_str() {
         "media" => match media {
-            Some(m) => cv.blit(m, w.x, w.y, w.w, w.h),
+            Some(m) => cv.blit(m, w.x, w.y, w.w, w.h, st == "fit"),
             None => {
                 cv.rect(w.x, w.y, w.w, w.h, p.panel, 1.0);
                 cv.text_fit(crate::i18n::tr("Chọn ảnh / GIF"), x + 8., y + hh / 2. - 9., ww - 16., 18., p.muted, false, 1);
@@ -1123,7 +1176,7 @@ fn fx(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str) {
 // ------------------------------------------------------------ mau san --
 // Man tan chi ~3.5" (320x240): moi mau toi da ~5 o, so chinh >= 60px,
 // nhan >= 14px, sat vien de tan dung dien tich.
-pub const PRESETS: [(&str, &str); 16] = [
+pub const PRESETS: [(&str, &str); 24] = [
     ("neon", "Neon đôi"),
     ("hero", "Số lớn"),
     ("system", "Lưới 6 ô"),
@@ -1139,6 +1192,14 @@ pub const PRESETS: [(&str, &str); 16] = [
     ("radar", "Radar"),
     ("embers", "Tàn lửa"),
     ("matrix", "Ma trận"),
+    ("clock", "Giờ lớn"),
+    ("cooling", "Tản nước"),
+    ("sidebar", "Vòng + cột"),
+    ("twin", "Hai số lớn"),
+    ("split", "Chia đôi"),
+    ("space", "Không gian"),
+    ("bars", "Bốn thanh"),
+    ("logo", "Logo AORUS"),
     ("media", "Ảnh / GIF"),
 ];
 
@@ -1257,6 +1318,73 @@ pub fn preset(name: &str) -> Vec<Widget> {
             wd("panel", 4, 34, 312, 172, ""),
             ws(wd("gauge", 12, 42, 146, 156, "cpu_t"), "ring"),
             ws(wd("gauge", 162, 42, 146, 156, "gpu_t"), "ring"),
+        ],
+        // gio to chiem nua tren, 3 so lieu ben duoi (man cho / luc khong choi game)
+        "clock" => vec![
+            wd("panel", 0, 0, 320, 240, ""),
+            ws(wd("clock", 4, 2, 312, 118, ""), "hm"),
+            wd("date", 4, 120, 312, 30, ""),
+            deco("line", 16, 154, 288, 8),
+            ws(wd("value", 6, 166, 100, 70, "cpu_t"), "label"),
+            ws(wd("value", 110, 166, 100, 70, "gpu_t"), "label"),
+            ws(wd("value", 214, 166, 100, 70, "ram_l"), "label"),
+        ],
+        // man cua tan nuoc: nhiet CPU + vong quay bom va quat
+        "cooling" => vec![
+            deco("hex", 0, 0, 320, 240),
+            ws(wd("gauge", 10, 2, 300, 164, "cpu_t"), "half"),
+            deco("line", 12, 166, 296, 8),
+            ws(wd("value", 8, 176, 148, 60, "pump"), "label"),
+            ws(wd("value", 164, 176, 148, 60, "fan_sys"), "label"),
+        ],
+        // vong lon ben trai, cot 3 so lieu ben phai
+        "sidebar" => vec![
+            wd("panel", 0, 0, 320, 240, ""),
+            ws(wd("gauge", 2, 22, 196, 196, "cpu_t"), "arc"),
+            ws(wd("value", 204, 4, 112, 74, "gpu_t"), "label"),
+            ws(wd("value", 204, 82, 112, 74, "cpu_l"), "label"),
+            ws(wd("value", 204, 160, 112, 76, "ram_l"), "label"),
+        ],
+        // hai so rat to chong len nhau, khong trang tri
+        "twin" => vec![
+            Widget { nsz: 122, ..ws(wd("value", 4, 2, 312, 112, "cpu_t"), "big") },
+            deco("line", 24, 116, 272, 8),
+            Widget { nsz: 122, ..ws(wd("value", 4, 124, 312, 112, "gpu_t"), "big") },
+        ],
+        // hai o cao: CPU | GPU, moi o co thanh tai ben duoi
+        "split" => vec![
+            ws(wd("value", 2, 2, 156, 236, "cpu_t"), "tile"),
+            ws(wd("value", 162, 2, 156, 236, "gpu_t"), "tile"),
+            ws(wd("bar", 12, 184, 136, 46, "cpu_l"), "seg"),
+            ws(wd("bar", 172, 184, 136, 46, "gpu_l"), "seg"),
+        ],
+        "space" => vec![
+            full("stars"),
+            wd("panel", 2, 2, 154, 154, ""),
+            wd("panel", 164, 2, 154, 154, ""),
+            wd("panel", 2, 162, 316, 76, ""),
+            ws(wd("gauge", 6, 6, 146, 146, "cpu_t"), "ring"),
+            ws(wd("gauge", 168, 6, 146, 146, "gpu_t"), "ring"),
+            ws(wd("bar", 12, 172, 140, 58, "cpu_l"), "seg"),
+            ws(wd("bar", 168, 172, 140, 58, "gpu_l"), "seg"),
+        ],
+        // 4 thanh ngang: tai CPU, GPU, RAM, VRAM
+        "bars" => {
+            let mut v = vec![wd("panel", 0, 0, 320, 240, "")];
+            for (i, s) in ["cpu_l", "gpu_l", "ram_l", "vram"].iter().enumerate() {
+                v.push(ws(wd("bar", 10, 6 + i as i32 * 58, 300, 52, s), "seg"));
+            }
+            v
+        }
+        // logo AORUS cach dieu (tu ve) o tren, 3 so lieu ben duoi
+        "logo" => vec![
+            deco("grid", 0, 0, 320, 240),
+            deco("corners", 2, 2, 316, 236),
+            deco("brand", 6, 8, 308, 134),
+            deco("line", 16, 144, 288, 8),
+            ws(wd("value", 8, 156, 100, 78, "cpu_t"), "label"),
+            ws(wd("value", 112, 156, 100, 78, "gpu_t"), "label"),
+            ws(wd("value", 216, 156, 96, 78, "cpu_l"), "label"),
         ],
         "media" => vec![
             wd("media", 0, 0, 320, 240, ""),
@@ -1538,10 +1666,136 @@ fn gauge2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, 
 }
 
 /// Trang tri: goc HUD, luoi, to ong, vach quet, vong xoay, duong ke
+/// Logo that do nguoi dung dat tren may (khong nam trong repo): aorus_logo.svg canh RGBsync.exe
+/// hoac trong thu muc cau hinh. Tra ve mat na do phu (0..255) da vua khung w x h, cache theo co.
+fn user_logo(w: u32, h: u32) -> Option<Vec<u8>> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static TREE: OnceLock<Option<resvg::usvg::Tree>> = OnceLock::new();
+    type Masks = Mutex<HashMap<(u32, u32), Vec<u8>>>;
+    static SIZED: OnceLock<Masks> = OnceLock::new();
+    let tree = TREE
+        .get_or_init(|| {
+            let mut cands = vec![crate::config::dir().join("aorus_logo.svg")];
+            if let Ok(exe) = std::env::current_exe()
+                && let Some(d) = exe.parent()
+            {
+                cands.insert(0, d.join("aorus_logo.svg"));
+            }
+            let data = cands.iter().find_map(|p| std::fs::read_to_string(p).ok())?;
+            // nhieu file logo tai tren mang co width/height sai (am): bo di, chi giu viewBox
+            let (head, rest) = data.split_at(data.find('>').unwrap_or(0));
+            let mut head = head.to_string();
+            for attr in [" width=\"", " height=\""] {
+                if let Some(i) = head.find(attr) {
+                    let j = head[i + attr.len()..].find('"').map(|j| i + attr.len() + j + 1).unwrap_or(head.len());
+                    head.replace_range(i..j, "");
+                }
+            }
+            let data = head + rest;
+            resvg::usvg::Tree::from_str(&data, &resvg::usvg::Options::default()).ok()
+        })
+        .as_ref()?;
+    let mut m = SIZED.get_or_init(Default::default).lock().ok()?;
+    if let Some(v) = m.get(&(w, h)) {
+        return Some(v.clone());
+    }
+    let sz = tree.size();
+    let s = (w as f32 / sz.width()).min(h as f32 / sz.height());
+    let (dx, dy) = ((w as f32 - sz.width() * s) / 2.0, (h as f32 - sz.height() * s) / 2.0);
+    let mut pm = resvg::tiny_skia::Pixmap::new(w.max(1), h.max(1))?;
+    resvg::render(tree, resvg::tiny_skia::Transform::from_row(s, 0.0, 0.0, s, dx, dy), &mut pm.as_mut());
+    let mask: Vec<u8> = pm.data().as_chunks::<4>().0.iter().map(|p| p[3]).collect();
+    if m.len() > 4 {
+        m.clear();
+    }
+    m.insert((w, h), mask.clone());
+    Some(mask)
+}
+
+/// Logo AORUS: dung file logo that tren may neu co (to mau nhan), khong thi ve bieu tuong canh xoe tu ve.
+/// Ca hai co vet sang cheo luot qua moi ~4 giay.
+fn brand(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data) {
+    let c = wcolor(w, p.accent);
+    if let Some(mask) = user_logo(w.w.max(1) as u32, w.h.max(1) as u32) {
+        let ph = (d.t / 4.0).fract() * 3.0 - 1.0;
+        let (ww, hh) = (w.w.max(1) as f32, w.h.max(1) as f32);
+        for (i, a) in mask.iter().enumerate() {
+            if *a == 0 {
+                continue;
+            }
+            let (lx, ly) = ((i as i32 % w.w.max(1)) as f32, (i as i32 / w.w.max(1)) as f32);
+            let u = (lx / ww - ly / hh * 0.25 - ph * 0.8 - 0.1).abs();
+            let col = if u < 0.08 { mix(c, [255, 255, 255], (1.0 - u / 0.08) * 0.6) } else { c };
+            cv.blend(w.x + lx as i32, w.y + ly as i32, col, *a as f32 / 255.0);
+        }
+        return;
+    }
+    let (x, y, ww, hh) = (w.x as f32, w.y as f32, w.w.max(20) as f32, w.h.max(20) as f32);
+    // bieu tuong chiem ~62% chieu cao; toa do don vi: x -1..1, y -0.32..0.78
+    let eh = hh * 0.62;
+    let s = (eh / 1.1).min(ww / 2.1);
+    let (cx, top) = (x + ww / 2.0, y + 0.32 * s + hh * 0.02);
+    // vet sang cheo chay qua moi ~4 giay
+    let ph = (d.t / 4.0).fract() * 3.0 - 1.0;
+    let shine = |px: f32, py: f32, base: C3| {
+        let u = ((px - cx) / s - (py - top) / s * 0.5 - ph * 1.4).abs();
+        if u < 0.18 { mix(base, [255, 255, 255], (1.0 - u / 0.18) * 0.55) } else { base }
+    };
+    let feathers: [[(f32, f32); 4]; 3] = [
+        [(0.11, 0.04), (1.00, -0.32), (0.90, -0.12), (0.13, 0.22)],
+        [(0.13, 0.29), (0.84, 0.00), (0.75, 0.17), (0.15, 0.45)],
+        [(0.15, 0.52), (0.64, 0.31), (0.55, 0.46), (0.17, 0.66)],
+    ];
+    let dim = mix(c, [0, 0, 0], 0.35);
+    for (i, f) in feathers.iter().enumerate() {
+        let base = if i == 0 { c } else { mix(c, dim, i as f32 * 0.5) };
+        for side in [1.0f32, -1.0] {
+            let pts: Vec<(f32, f32)> = f.iter().map(|&(u, v)| (cx + side * u * s, top + v * s)).collect();
+            cv.poly_with(&pts, |px, py| shine(px, py, base), 1.0);
+        }
+    }
+    // than giua: hinh thoi dai, vien sang
+    let body = [(0.0, -0.20), (0.08, -0.02), (0.08, 0.56), (0.0, 0.78), (-0.08, 0.56), (-0.08, -0.02)];
+    let pts: Vec<(f32, f32)> = body.iter().map(|&(u, v)| (cx + u * s, top + v * s)).collect();
+    cv.poly_with(&pts, |px, py| shine(px, py, [236, 238, 242]), 1.0);
+    let core = [(0.0, 0.10), (0.035, 0.20), (0.0, 0.42), (-0.035, 0.20)];
+    let pts: Vec<(f32, f32)> = core.iter().map(|&(u, v)| (cx + u * s, top + v * s)).collect();
+    cv.poly_with(&pts, |_, _| c, 1.0);
+    // chu AORUS gian rong
+    let ty = top + 0.84 * s;
+    let th = (y + hh - ty).max(10.0);
+    let size = th * 0.78;
+    let txt = "AORUS";
+    let gap = size * 0.32;
+    let tw: f32 = txt.chars().map(|ch| cv.text_w(&ch.to_string(), size, true)).sum::<f32>() + gap * 4.0;
+    let (size, gap, tw) = if tw > ww * 0.9 {
+        let k = ww * 0.9 / tw;
+        (size * k, gap * k, tw * k)
+    } else {
+        (size, gap, tw)
+    };
+    let mut tx = cx - tw / 2.0;
+    let tyy = ty + (th - size) / 2.0 - size * 0.06;
+    for ch in txt.chars() {
+        let s = ch.to_string();
+        tx += cv.text(&s, size, tx, tyy, p.text, true) + gap;
+    }
+    // vach vat hai ben chu
+    let my = tyy + size * 0.36;
+    let bar =
+        |x0: f32, dir: f32| [(x0, my), (x0 + dir * size * 0.9, my), (x0 + dir * size * 1.05, my + size * 0.14), (x0 + dir * size * 0.15, my + size * 0.14)];
+    let l = bar(cx - tw / 2.0 - size * 0.25, -1.0);
+    let r = bar(cx + tw / 2.0 + size * 0.25 - gap * 0.0, 1.0);
+    cv.poly_with(&l, |_, _| c, 0.9);
+    cv.poly_with(&r, |_, _| c, 0.9);
+}
+
 fn deco(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str) {
     let c = wcolor(w, p.accent);
     let (x0, y0, x1, y1) = (w.x, w.y, w.x + w.w, w.y + w.h);
     match st {
+        "brand" => brand(cv, p, w, d),
         "grid" => {
             let mut x = x0;
             while x <= x1 {
