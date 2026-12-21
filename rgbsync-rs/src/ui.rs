@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 mod lcd_page;
 mod lcd_text;
+mod help;
 
 // ------------------------------------------------------------------ theme --
 #[derive(Clone, Copy)]
@@ -204,6 +205,9 @@ pub struct RgbApp {
     /// tab ben phai trang man tan: 0 thanh phan, 1 mau, 2 cai dat
     lcd_tab: u8,
     lcd_scrub: Option<lcd_page::LcdScrub>,
+    /// tro giup dang mo: muc nao
+    help: Option<u8>,
+    app_focus: gpui::FocusHandle,
 }
 
 /// (khoa vung, id cong tac, ten, nhom 0 = cong ARGB main, 1 = 12V main, 2 = card)
@@ -270,6 +274,8 @@ impl RgbApp {
             lcd_focus: cx.focus_handle(),
             lcd_tab: 0,
             lcd_scrub: None,
+            help: None,
+            app_focus: cx.focus_handle(),
         }
     }
 
@@ -1238,6 +1244,9 @@ impl Render for RgbApp {
             if !self.lcd_focus.is_focused(window) {
                 window.focus(&self.lcd_focus, cx);
             }
+        } else if window.focused(cx).is_none() {
+            // de F1 / Esc toi duoc o moi trang
+            window.focus(&self.app_focus, cx);
         }
         let body: AnyElement = match self.page {
             Page::Home => self.page_home(&t, &cfg, cx).into_any_element(),
@@ -1250,7 +1259,21 @@ impl Render for RgbApp {
         // anh sang nen = mau LED dang chay (khong phai trang tri co dinh)
         let amb = self.preview(&cfg, "d2", 1)[0];
         let amb_a = if cfg.ui_theme == "light" { 0x22 } else { 0x2A };
+        let help = self.help.map(|k| self.help_overlay(&t, k, cx).into_any_element());
         div()
+            .id("app-root")
+            .track_focus(&self.app_focus)
+            .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, _, cx| match e.keystroke.key.as_str() {
+                "f1" => {
+                    this.help = if this.help.is_some() { None } else { Some(help::topic_for(this.page)) };
+                    cx.notify();
+                }
+                "escape" if this.help.is_some() => {
+                    this.help = None;
+                    cx.notify();
+                }
+                _ => {}
+            }))
             .size_full()
             .relative()
             .bg(t.bg)
@@ -1290,6 +1313,7 @@ impl Render for RgbApp {
                     ),
                 )
             })
+            .children(help)
     }
 }
 
@@ -1363,6 +1387,26 @@ impl RgbApp {
                     }))
             })))
             .child(div().flex_1().h_full().window_control_area(WindowControlArea::Drag))
+            .child(
+                div()
+                    .id("help-btn")
+                    .size(px(32.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(2.))
+                    .cursor_pointer()
+                    .font_family(DISPLAY)
+                    .font_weight(FontWeight::BOLD)
+                    .text_size(px(15.))
+                    .text_color(if self.help.is_some() { t.accent } else { t.text2 })
+                    .hover(|s| s.bg(t.panel2))
+                    .child("?")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.help = if this.help.is_some() { None } else { Some(help::topic_for(this.page)) };
+                        cx.notify();
+                    })),
+            )
             .child(
                 icon_btn(t, "theme", if dark { "sun" } else { "moon" })
                     .on_click(cx.listener(move |this, _, _, cx| {

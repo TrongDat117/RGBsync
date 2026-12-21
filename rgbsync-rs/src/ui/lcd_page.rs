@@ -946,6 +946,10 @@ impl RgbApp {
             .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, _, cx| {
                 let m = &e.keystroke.modifiers;
                 let key = e.keystroke.key.as_str();
+                // dang mo tro giup: de phim cho lop ngoai (F1 / Esc)
+                if this.help.is_some() {
+                    return;
+                }
                 if this.lcd_text_key(key) {
                     cx.notify();
                     return;
