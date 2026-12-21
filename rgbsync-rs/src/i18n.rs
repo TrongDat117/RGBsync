@@ -328,7 +328,7 @@ const VI_EN: &[(&str, &str)] = &[
     ("Màu số", "Number colour"),
     ("Màu chữ", "Text colour"),
     ("Màu nhãn", "Label colour"),
-    ("Kéo để di chuyển · kéo ô cam ở góc để đổi cỡ · mũi tên dịch 1 điểm (Shift: 10) · Delete xoá · thả ảnh/GIF vào khung để làm nền", "Drag to move · drag the orange corner to resize · arrows nudge 1 px (Shift: 10) · Delete removes · drop an image/GIF to set the background"),
+    ("Kéo để di chuyển · kéo ô cam ở góc để đổi cỡ · mũi tên: dịch (Shift ×10) · Ctrl + mũi tên: đổi cỡ · C / V: giữa ngang / dọc · [ ]: đổi lớp · Tab: chọn ô kế · Ctrl+D: nhân đôi · Delete: xoá · kéo hoặc lăn chuột trên ô số để chỉnh · thả ảnh/GIF vào khung để làm nền", "Drag to move · drag the orange corner to resize · arrows: nudge (Shift ×10) · Ctrl + arrows: resize · C / V: centre horizontally / vertically · [ ]: change layer · Tab: next widget · Ctrl+D: duplicate · Delete: remove · drag or scroll on a number to change it · drop an image/GIF to set the background"),
     ("Tên linh kiện", "Part name"),
     ("Trang trí", "Decoration"),
     ("Bảng 3 dòng", "3-row panel"),

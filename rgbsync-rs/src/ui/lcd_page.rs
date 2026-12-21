@@ -29,6 +29,20 @@ pub(super) struct LcdDrag {
     pub(super) guide: [Option<i32>; 2],
 }
 
+/// Keo chuot tren o so (kieu Figma): gia tri xem truoc, tha chuot moi ghi
+#[derive(Clone, Copy)]
+pub(super) struct LcdScrub {
+    i: usize,
+    x0: f32,
+    v0: i32,
+    pub(super) cur: i32,
+    lo: i32,
+    hi: i32,
+    /// don vi tren moi diem anh chuot
+    per_px: f32,
+    pub(super) put: fn(&mut Widget, i32),
+}
+
 /// (loai, ten) cho nut "Thêm"
 const KINDS: [(&str, &str); 12] = [
     ("gauge", "Vòng đo"),
@@ -91,6 +105,11 @@ impl RgbApp {
         if let Some(d) = &self.lcd_drag {
             if let Some(w) = lc.widgets.get_mut(d.idx) {
                 [w.x, w.y, w.w, w.h] = d.cur;
+            }
+        }
+        if let Some(sc) = &self.lcd_scrub {
+            if let Some(w) = lc.widgets.get_mut(sc.i) {
+                (sc.put)(w, sc.cur);
             }
         }
         let data = {
@@ -274,6 +293,81 @@ impl RgbApp {
         }))
     }
 
+    /// Doi co thanh phan dang chon (Ctrl + mui ten)
+    fn lcd_resize(&mut self, dw: i32, dh: i32) {
+        let Some(i) = self.lcd_sel else { return };
+        self.lcd_edit(move |c| {
+            if let Some(w) = c.lcd.widgets.get_mut(i) {
+                w.w = (w.w + dw).clamp(MIN_WH, LW as i32 * 2);
+                w.h = (w.h + dh).clamp(MIN_WH, LH as i32 * 2);
+            }
+        });
+    }
+
+    /// Doi lop: `up` = len tren
+    fn lcd_layer(&mut self, up: bool) {
+        let Some(i) = self.lcd_sel else { return };
+        let n = self.eng.cfg().lcd.widgets.len();
+        let j = if up { i + 1 } else { i.wrapping_sub(1) };
+        if j < n {
+            self.lcd_edit(move |c| c.lcd.widgets.swap(i, j));
+            self.lcd_sel = Some(j);
+        }
+    }
+
+    fn lcd_dup(&mut self) {
+        let Some(i) = self.lcd_sel else { return };
+        self.lcd_edit(move |c| {
+            if let Some(mut w) = c.lcd.widgets.get(i).cloned() {
+                w.x += 10;
+                w.y += 10;
+                c.lcd.widgets.insert(i + 1, w);
+            }
+        });
+        self.lcd_sel = Some(i + 1);
+    }
+
+    /// Can giua: 0 ngang, 1 doc
+    fn lcd_center(&mut self, axis: u8) {
+        let Some(i) = self.lcd_sel else { return };
+        self.lcd_edit(move |c| {
+            if let Some(w) = c.lcd.widgets.get_mut(i) {
+                if axis == 0 {
+                    w.x = (LW as i32 - w.w) / 2;
+                } else {
+                    w.y = (LH as i32 - w.h) / 2;
+                }
+            }
+        });
+    }
+
+    /// Chon thanh phan ke tiep (Tab) / truoc do (Shift+Tab), theo thu tu lop tu tren xuong
+    fn lcd_cycle(&mut self, back: bool) {
+        let n = self.eng.cfg().lcd.widgets.len();
+        if n == 0 {
+            return;
+        }
+        self.lcd_sel = Some(match self.lcd_sel {
+            None => n - 1,
+            Some(i) if back => (i + 1) % n,
+            Some(i) => (i + n - 1) % n,
+        });
+        self.lcd_tab = 0;
+    }
+
+    fn lcd_scrub_end(&mut self) {
+        if let Some(sc) = self.lcd_scrub.take() {
+            if sc.cur != sc.v0 {
+                let (i, v, put) = (sc.i, sc.cur, sc.put);
+                self.lcd_edit(move |c| {
+                    if let Some(w) = c.lcd.widgets.get_mut(i) {
+                        put(w, v);
+                    }
+                });
+            }
+        }
+    }
+
     fn lcd_delete(&mut self, i: usize) {
         self.lcd_text = None;
         self.lcd_edit(move |c| {
@@ -420,6 +514,11 @@ impl RgbApp {
                 [w.x, w.y, w.w, w.h] = d.cur;
             }
         }
+        if let Some(sc) = &self.lcd_scrub {
+            if let Some(w) = ws.get_mut(sc.i) {
+                (sc.put)(w, sc.cur);
+            }
+        }
         let sel = self.lcd_sel.filter(|&i| i < ws.len());
         let media_err = crate::lcd::media().lock().err.clone();
 
@@ -529,32 +628,15 @@ impl RgbApp {
             })))
             .child(div().w(px(1.)).h(px(18.)).mx(px(4.)).bg(t.line))
             .child(tool(self, "l-up", format!("▲ {}", tr("Lên lớp")), has_sel).on_click(cx.listener(|this, _, _, cx| {
-                if let Some(i) = this.lcd_sel {
-                    if i + 1 < this.eng.cfg().lcd.widgets.len() {
-                        this.lcd_edit(move |c| c.lcd.widgets.swap(i, i + 1));
-                        this.lcd_sel = Some(i + 1);
-                    }
-                }
+                this.lcd_layer(true);
                 cx.notify();
             })))
             .child(tool(self, "l-down", format!("▼ {}", tr("Xuống lớp")), has_sel).on_click(cx.listener(|this, _, _, cx| {
-                if let Some(i) = this.lcd_sel.filter(|&i| i > 0) {
-                    this.lcd_edit(move |c| c.lcd.widgets.swap(i, i - 1));
-                    this.lcd_sel = Some(i - 1);
-                }
+                this.lcd_layer(false);
                 cx.notify();
             })))
             .child(tool(self, "l-dup", tr("Nhân đôi").to_string(), has_sel).on_click(cx.listener(|this, _, _, cx| {
-                if let Some(i) = this.lcd_sel {
-                    this.lcd_edit(move |c| {
-                        if let Some(mut w) = c.lcd.widgets.get(i).cloned() {
-                            w.x += 10;
-                            w.y += 10;
-                            c.lcd.widgets.insert(i + 1, w);
-                        }
-                    });
-                    this.lcd_sel = Some(i + 1);
-                }
+                this.lcd_dup();
                 cx.notify();
             })))
             .child(tool(self, "l-del", format!("✕ {}", tr("Xoá")), has_sel).text_color(t.bad).on_click(cx.listener(|this, _, _, cx| {
@@ -653,7 +735,7 @@ impl RgbApp {
             .child(toolbar)
             .child(preview)
             .child(div().text_size(px(11.)).text_color(t.muted).child(tr(
-                "Kéo để di chuyển · kéo ô cam ở góc để đổi cỡ · mũi tên dịch 1 điểm (Shift: 10) · Delete xoá · thả ảnh/GIF vào khung để làm nền",
+                "Kéo để di chuyển · kéo ô cam ở góc để đổi cỡ · mũi tên: dịch (Shift ×10) · Ctrl + mũi tên: đổi cỡ · C / V: giữa ngang / dọc · [ ]: đổi lớp · Tab: chọn ô kế · Ctrl+D: nhân đôi · Delete: xoá · kéo hoặc lăn chuột trên ô số để chỉnh · thả ảnh/GIF vào khung để làm nền",
             )))
             .child(sec(t, tr("Thêm thành phần")))
             .child(add)
@@ -868,17 +950,29 @@ impl RgbApp {
                     cx.notify();
                     return;
                 }
+                let step = if m.shift { 10 } else { 1 };
                 if m.control {
                     match (key, m.shift) {
                         ("z", false) => this.lcd_step(false),
                         ("y", _) | ("z", true) => this.lcd_step(true),
+                        ("d", _) => this.lcd_dup(),
+                        ("left", _) => this.lcd_resize(-step, 0),
+                        ("right", _) => this.lcd_resize(step, 0),
+                        ("up", _) => this.lcd_resize(0, -step),
+                        ("down", _) => this.lcd_resize(0, step),
+                        ("]", _) => this.lcd_layer(true),
+                        ("[", _) => this.lcd_layer(false),
                         _ => return,
                     }
                     cx.notify();
                     return;
                 }
-                let step = if m.shift { 10 } else { 1 };
                 match key {
+                    "tab" => this.lcd_cycle(m.shift),
+                    "]" => this.lcd_layer(true),
+                    "[" => this.lcd_layer(false),
+                    "c" => this.lcd_center(0),
+                    "v" => this.lcd_center(1),
                     "delete" | "backspace" => match this.lcd_sel {
                         Some(i) => this.lcd_delete(i),
                         None => return,
@@ -906,6 +1000,16 @@ impl RgbApp {
                 }),
             )
             .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
+                if let Some(sc) = this.lcd_scrub.as_mut() {
+                    if e.pressed_button == Some(MouseButton::Left) {
+                        let dv = ((f32::from(e.position.x) - sc.x0) * sc.per_px).round() as i32;
+                        sc.cur = (sc.v0 + dv).clamp(sc.lo, sc.hi);
+                    } else {
+                        this.lcd_scrub_end();
+                    }
+                    cx.notify();
+                    return;
+                }
                 if this.lcd_drag.is_some() {
                     if e.pressed_button == Some(MouseButton::Left) {
                         this.lcd_drag_to(e.position);
@@ -919,6 +1023,7 @@ impl RgbApp {
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     this.lcd_commit_drag();
+                    this.lcd_scrub_end();
                     cx.notify();
                 }),
             )
@@ -966,6 +1071,7 @@ impl RgbApp {
         put: fn(&mut Widget, i32),
         cx: &mut Context<Self>,
     ) -> Div {
+        let suffix_pct = suffix == "%";
         let btn = |this: &Self, dl: i32, cx: &mut Context<Self>| {
             let txt = if dl.abs() == 1 { if dl < 0 { "‹".to_string() } else { "›".to_string() } } else if dl < 0 { format!("−{}", -dl) } else { format!("+{dl}") };
             this.small_btn(t, SharedString::from(format!("{id}{dl}")), &txt, false).px(px(7.)).on_click(cx.listener(move |this, _, _, cx| {
@@ -982,7 +1088,50 @@ impl RgbApp {
         for &dl in deltas.iter().filter(|d| **d < 0) {
             r = r.child(btn(self, dl, cx));
         }
-        r = r.child(div().min_w(px(58.)).flex().justify_center().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).child(format!("{val}{suffix}")));
+        let per_px = if suffix == "%" { 1.0 } else { 0.5 };
+        r = r.child(
+            div()
+                .id(SharedString::from(format!("{id}-v")))
+                .min_w(px(58.))
+                .py(px(4.))
+                .rounded(px(2.))
+                .flex()
+                .justify_center()
+                .cursor_ew_resize()
+                .text_size(px(12.5))
+                .font_weight(FontWeight::SEMIBOLD)
+                .border_1()
+                .border_color(t.line)
+                .hover(|s| s.border_color(t.accent).bg(t.panel2))
+                .child(format!("{val}{suffix}"))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                        let Some(w) = this.eng.cfg().lcd.widgets.get(i).cloned() else { return };
+                        let v0 = get(&w);
+                        this.lcd_scrub = Some(LcdScrub { i, x0: f32::from(e.position.x), v0, cur: v0, lo, hi, per_px, put });
+                        cx.stop_propagation();
+                        cx.notify();
+                    }),
+                )
+                .on_scroll(cx.listener(move |this, e: &gpui::ScrollEvent, _, cx| {
+                    let dy = f32::from(e.delta.pixel_delta(px(20.)).y);
+                    if dy.abs() < 0.5 {
+                        return;
+                    }
+                    // lan len = tang; Shift = buoc lon
+                    let mag = if e.modifiers.shift { 10 } else if suffix_pct { 5 } else { 1 };
+                    let k = if dy > 0.0 { mag } else { -mag };
+                    this.lcd_edit(move |c| {
+                        if let Some(w) = c.lcd.widgets.get_mut(i) {
+                            let v = (get(w) + k).clamp(lo, hi);
+                            put(w, v);
+                        }
+                    });
+                    cx.stop_propagation();
+                    cx.notify();
+                })),
+        );
         for &dl in deltas.iter().filter(|d| **d > 0) {
             r = r.child(btn(self, dl, cx));
         }

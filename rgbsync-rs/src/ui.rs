@@ -203,6 +203,7 @@ pub struct RgbApp {
     lcd_focus: gpui::FocusHandle,
     /// tab ben phai trang man tan: 0 thanh phan, 1 mau, 2 cai dat
     lcd_tab: u8,
+    lcd_scrub: Option<lcd_page::LcdScrub>,
 }
 
 /// (khoa vung, id cong tac, ten, nhom 0 = cong ARGB main, 1 = 12V main, 2 = card)
@@ -268,12 +269,13 @@ impl RgbApp {
             lcd_fut: Vec::new(),
             lcd_focus: cx.focus_handle(),
             lcd_tab: 0,
+            lcd_scrub: None,
         }
     }
 
     fn animating(&self) -> bool {
         if self.page == Page::Lcd {
-            return self.lcd_drag.is_some() || self.lcd_animating();
+            return self.lcd_drag.is_some() || self.lcd_scrub.is_some() || self.lcd_animating();
         }
         if !matches!(self.page, Page::Home | Page::Led) {
             return false;
