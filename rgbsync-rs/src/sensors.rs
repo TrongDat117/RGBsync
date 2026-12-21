@@ -30,6 +30,9 @@ pub struct Snapshot {
     pub cpu_temp_err: String,
     /// nhiet tung thanh RAM (cam bien TSOD tren DIMM, can quyen Admin)
     pub ram_temps: Vec<f32>,
+    /// mang: MB/s nhan / gui (tong cac card)
+    pub net_down: Option<f32>,
+    pub net_up: Option<f32>,
 }
 
 /// 1 mau lich su moi giay (NaN = khong co)
@@ -152,6 +155,8 @@ fn run(snap: Arc<RwLock<Snapshot>>, extra: Arc<RwLock<Extra>>, stop: Arc<AtomicB
     let msr = msr.ok();
     let mut ts = RamTs::open();
     let dev = nvml.as_ref().and_then(|n| n.device_by_index(0).ok());
+    let mut nets = sysinfo::Networks::new_with_refreshed_list().ok();
+    let mut net_t = std::time::Instant::now();
     while !stop.load(Ordering::Relaxed) {
         std::thread::sleep(Duration::from_millis(1000));
         sys.refresh_cpu_all();
@@ -166,6 +171,14 @@ fn run(snap: Arc<RwLock<Snapshot>>, extra: Arc<RwLock<Extra>>, stop: Arc<AtomicB
             s.ram_total_gb = Some(total / 1073741824.0);
         }
         s.cpu_temp = msr.as_ref().and_then(|m| m.package_temp());
+        let dt = net_t.elapsed().as_secs_f32().max(0.2);
+        net_t = std::time::Instant::now();
+        if let Some(n) = nets.as_mut() {
+            n.refresh(true);
+            let (rx, tx) = n.iter().fold((0u64, 0u64), |a, (_, n)| (a.0 + n.received(), a.1 + n.transmitted()));
+            s.net_down = Some(rx as f32 / dt / 1048576.0);
+            s.net_up = Some(tx as f32 / dt / 1048576.0);
+        }
         if let Some(d) = &dev {
             s.gpu_temp = d.temperature(TemperatureSensor::Gpu).ok().map(|v| v as f32);
             s.gpu_load = d.utilization_rates().ok().map(|u| u.gpu as f32);

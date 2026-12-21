@@ -11,6 +11,9 @@ use gpui::{
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+mod lcd_page;
+mod lcd_text;
+
 // ------------------------------------------------------------------ theme --
 #[derive(Clone, Copy)]
 struct Theme {
@@ -167,6 +170,7 @@ enum Page {
     Home,
     Led,
     Sensors,
+    Lcd,
     Settings,
 }
 
@@ -187,6 +191,16 @@ pub struct RgbApp {
     picker: Option<&'static str>,
     /// bieu do trang Cam bien: 0 nhiet, 1 tai, 2 o dia
     chart_kind: u8,
+    /// trang man hinh tan: thanh phan dang chon, dang keo, anh xem truoc
+    lcd_sel: Option<usize>,
+    lcd_drag: Option<lcd_page::LcdDrag>,
+    lcd_img: Option<Arc<gpui::RenderImage>>,
+    lcd_thumbs: Option<(String, Vec<Arc<gpui::RenderImage>>)>,
+    lcd_msg: String,
+    lcd_text: Option<lcd_text::TextEdit>,
+    lcd_hist: Vec<lcd_page::LcdSnap>,
+    lcd_fut: Vec<lcd_page::LcdSnap>,
+    lcd_focus: gpui::FocusHandle,
 }
 
 /// (khoa vung, id cong tac, ten, nhom 0 = cong ARGB main, 1 = 12V main, 2 = card)
@@ -225,6 +239,7 @@ impl RgbApp {
             Some("led") => Page::Led,
             Some("sensors") => Page::Sensors,
             Some("settings") => Page::Settings,
+            Some("lcd") => Page::Lcd,
             _ => Page::Home,
         };
         Self {
@@ -241,10 +256,22 @@ impl RgbApp {
             zone_sel: "d2",
             picker: std::env::args().any(|a| a == "--picker").then_some("ecol"),
             chart_kind: if std::env::args().any(|a| a == "--chart-disk") { 2 } else { 0 },
+            lcd_sel: None,
+            lcd_drag: None,
+            lcd_img: None,
+            lcd_thumbs: None,
+            lcd_msg: String::new(),
+            lcd_text: None,
+            lcd_hist: Vec::new(),
+            lcd_fut: Vec::new(),
+            lcd_focus: cx.focus_handle(),
         }
     }
 
     fn animating(&self) -> bool {
+        if self.page == Page::Lcd {
+            return self.lcd_drag.is_some() || self.lcd_animating();
+        }
         if !matches!(self.page, Page::Home | Page::Led) {
             return false;
         }
@@ -1200,10 +1227,18 @@ impl Render for RgbApp {
             .sensors
             .want_detail
             .store(self.page == Page::Sensors, std::sync::atomic::Ordering::Relaxed);
+        if self.page == Page::Lcd {
+            self.refresh_lcd_preview(&cfg, window, cx);
+            // nhan Ctrl+Z / Ctrl+Y (app khong co o nhap chu nao)
+            if !self.lcd_focus.is_focused(window) {
+                window.focus(&self.lcd_focus, cx);
+            }
+        }
         let body: AnyElement = match self.page {
             Page::Home => self.page_home(&t, &cfg, cx).into_any_element(),
             Page::Led => self.page_led(&t, &cfg, cx).into_any_element(),
             Page::Sensors => self.page_sensors(&t, cx).into_any_element(),
+            Page::Lcd => self.page_lcd(&t, &cfg, cx).into_any_element(),
             Page::Settings => self.page_settings(&t, &cfg, cx).into_any_element(),
         };
         let _ = window;
@@ -1260,6 +1295,7 @@ impl RgbApp {
             (Page::Home, tr("Trang chủ"), "home"),
             (Page::Led, tr("Đèn LED"), "bulb"),
             (Page::Sensors, tr("Cảm biến"), "thermo"),
+            (Page::Lcd, tr("Màn hình tản"), "screen"),
             (Page::Settings, tr("Cài đặt"), "sliders"),
         ];
         let dark = cfg.ui_theme != "light";

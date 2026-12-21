@@ -44,6 +44,8 @@ pub struct Status {
     pub ram: String,
     pub ram_devices: Vec<(u8, String, usize)>,
     pub gpu: String,
+    /// man hinh tan nhiet
+    pub lcd: String,
     pub fps: f32,
     pub temp_now: Option<f32>,
 }
@@ -65,6 +67,11 @@ pub struct Shared {
 const IDENT_DUR: Duration = Duration::from_millis(2600);
 
 impl Shared {
+    pub fn set_lcd_status(&self, s: &str) {
+        if self.status.read().lcd != s {
+            self.status.write().lcd = s.to_string();
+        }
+    }
     fn ident_key(&self) -> Option<String> {
         let mut g = self.ident.lock();
         match &*g {
@@ -88,7 +95,7 @@ impl Engine {
     pub fn start() -> Self {
         let sh = Arc::new(Shared {
             cfg: RwLock::new(Config::load()),
-            status: RwLock::new(Status { board: "Chưa kết nối".into(), ram: "Đang dò…".into(), gpu: "Đang tắt".into(), ..Default::default() }),
+            status: RwLock::new(Status { board: "Chưa kết nối".into(), ram: "Đang dò…".into(), gpu: "Đang tắt".into(), lcd: "Đang dò…".into(), ..Default::default() }),
             stop: AtomicBool::new(false),
             led_sig: Signal::default(),
             ram_sig: Signal::default(),
@@ -111,6 +118,10 @@ impl Engine {
         {
             let s = sh.clone();
             threads.push(spawn("gpu", Box::new(move || gpu_loop(s))));
+        }
+        {
+            let (s, se) = (sh.clone(), sensors.clone());
+            threads.push(spawn("lcd", Box::new(move || crate::lcd::run(s, se))));
         }
         Self { sh, sensors, threads: Mutex::new(threads) }
     }

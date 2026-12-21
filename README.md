@@ -19,6 +19,7 @@ Built and tested on exactly this rig:
 | **AORUS RTX 5060 ELITE 8G** graphics card | GPU internal I2C via NVAPI, address `0x75` | 6 hardware zones (3 fans, side LED, backplate) |
 | **Intel i5-14600K** CPU | MSR via PawnIO | Package temperature |
 | NVMe / SATA drives | `IOCTL_STORAGE_QUERY_PROPERTY` | Temperature, NVMe health (SMART) |
+| **Thermalright Frozen Warframe SE** AIO screen | USB HID `0416:5302`, 320×240 | Custom dashboard, image / GIF |
 
 Other boards, RAM or cards may work if they use the same chips (IT5711/IT8297, ENE, Gigabyte RTX 50), but this is untested.
 
@@ -42,6 +43,17 @@ Other boards, RAM or cards may work if they use the same chips (IT5711/IT8297, E
 - RAM: usage, top 5 memory users, per-stick temperature (if the sticks have a TSOD sensor).
 - Drives: temperature, NVMe health (% life used, spare, power-on hours, TB written, errors), space per volume.
 - Temperature chart for the last 10 minutes.
+
+### Cooler screen (Thermalright Frozen Warframe SE)
+- Drag-and-drop editor with a live 2× preview: move, resize (handle in the corner), snap guides to screen edges and other components, arrow keys to nudge, Delete to remove, Ctrl+Z / Ctrl+Y undo / redo.
+- 16 ready-made screens picked from thumbnails (twin neon, big number, speedometers, dual ring, combat HUD, system card, aurora, analog clock, radar, embers, matrix, image / GIF ...), 6 color palettes.
+- 12 component types, each with its own styles: gauge (arc, ring, half, LED blocks, neon, dial, dual ring), number, bar, graph (10 min history), clock, date, part name, text, panel, animated background (aurora, color flow, radar, embers, matrix, stars, fire, plasma), decoration (HUD corners, tech grid, honeycomb, scanline, spinner, divider), image / GIF.
+- Data: CPU / GPU / RAM / drive temperature, load, clocks, GPU power / fan, VRAM, RAM in GB, network down / up.
+- Text fields work with the Windows input method (Vietnamese via Unikey / IME).
+- Save layouts in the app, export / import them as `.json`, auto-rotate between screens every 10–60 s.
+- Overheat alert: flashing red border and a banner when CPU / GPU pass a set limit.
+- Auto screen off when the PC is locked, after N minutes idle, or at night.
+- Everything is drawn by the app itself (no vendor assets); ~0.05% CPU at idle, ~10 fps for animated backgrounds.
 
 ### App
 - System tray; closing the window hides it to the tray; single instance.
@@ -116,9 +128,13 @@ rgbsync-rs/
   src/ene_ram.rs      ENE RAM LED driver over SMBus
   src/gpu_led.rs      Gigabyte RTX 50 card LEDs via NVAPI I2C
   src/pawnio.rs       PawnIOLib: IntelMSR + SmbusI801 modules
-  src/sensors.rs      CPU/RAM (sysinfo), GPU (NVML), CPU temp (MSR), RAM temp (TSOD)
+  src/sensors.rs      CPU/RAM (sysinfo), GPU (NVML), CPU temp (MSR), RAM temp (TSOD), network
   src/disks.rs        drives: temperature, NVMe SMART, volumes
+  src/lcd.rs          cooler screen: USB protocol, image / GIF decoding, screen thread, rotation, schedule
+  src/lcd_draw.rs     draws the 320×240 frame: components, styles, palettes, ready-made screens
   src/ui.rs           the whole GPUI interface (4 pages, themes, mecha panels)
+  src/ui/lcd_page.rs  cooler screen editor
+  src/ui/lcd_text.rs  text input field (Windows IME)
   src/icons.rs        SVG icons
   assets/             Chakra Petch font (OFL), app icon, empty placeholders for product photos
   pawnio/             signed PawnIO modules (IntelMSR, SmbusI801)
@@ -135,6 +151,7 @@ PRODUCT.md            UI design direction
 
 - LED protocols based on [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (RGB Fusion 2, ENE SMBus, Gigabyte RTX 50) and [GLACIS](https://github.com/hieu101193-eng/GLACIS).
 - [PawnIO](https://github.com/namazso/PawnIO) and its modules by namazso.
+- Cooler screen protocol from [linux-thermalright-lcd-control](https://github.com/rejeb/linux-thermalright-lcd-control) (Apache-2.0).
 - [Chakra Petch](https://fonts.google.com/specimen/Chakra+Petch) font, SIL Open Font License (`assets/fonts/OFL.txt`).
 - Product names and images belong to Gigabyte / AORUS and ADATA / XPG. Personal project, not affiliated with any of them.
 

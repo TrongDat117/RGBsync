@@ -19,6 +19,7 @@ App được viết và kiểm tra cho đúng bộ máy này:
 | Card **AORUS RTX 5060 ELITE 8G** | I2C nội bộ GPU qua NVAPI, địa chỉ `0x75` | 6 vùng phần cứng (3 quạt, LED cạnh, backplate) |
 | CPU **Intel i5-14600K** | MSR qua PawnIO | Nhiệt độ package |
 | Ổ đĩa NVMe / SATA | `IOCTL_STORAGE_QUERY_PROPERTY` | Nhiệt độ, sức khoẻ NVMe (SMART) |
+| Màn hình tản nước **Thermalright Frozen Warframe SE** | USB HID `0416:5302`, 320×240 | Tự thiết kế màn hình, ảnh / GIF |
 
 Main/RAM/card khác có thể chạy nếu dùng cùng chip (IT5711/IT8297, ENE, card Gigabyte RTX 50), nhưng chưa thử.
 
@@ -42,6 +43,17 @@ Main/RAM/card khác có thể chạy nếu dùng cùng chip (IT5711/IT8297, ENE,
 - RAM: dung lượng dùng, 5 chương trình ăn RAM nhất, nhiệt từng thanh (nếu thanh có cảm biến TSOD).
 - Ổ đĩa: nhiệt, sức khoẻ NVMe (% tuổi thọ, dự phòng, giờ chạy, TB đã ghi, lỗi), dung lượng từng phân vùng.
 - Biểu đồ nhiệt 10 phút gần nhất.
+
+### Màn hình tản nước (Thermalright Frozen Warframe SE)
+- Trình sửa kéo thả, xem trước trực tiếp phóng 2×: kéo, đổi cỡ (ô ở góc), đường gióng hút vào mép màn và thành phần khác, phím mũi tên để dịch, Delete để xoá, Ctrl+Z / Ctrl+Y hoàn tác / làm lại.
+- 16 màn dựng sẵn chọn bằng ảnh thu nhỏ (neon đôi, số lớn, đồng hồ tốc độ, vòng đôi, HUD chiến đấu, thẻ hệ thống, cực quang, đồng hồ kim, radar, tàn lửa, ma trận, ảnh / GIF ...), 6 bộ màu.
+- 12 loại thành phần, mỗi loại nhiều kiểu: vòng đo (cung, vòng kín, nửa vòng, khối LED, neon, đồng hồ kim, vòng đôi), số liệu, thanh, đồ thị (10 phút), đồng hồ, ngày, tên linh kiện, chữ, khung nền, nền chạy (cực quang, dải màu, radar, tàn lửa, ma trận, sao bay, lửa, plasma), trang trí (góc HUD, lưới kỹ thuật, tổ ong, vạch quét, vòng xoay, đường kẻ), ảnh / GIF.
+- Số liệu: nhiệt / tải CPU, GPU, RAM, ổ đĩa, xung, công suất / quạt GPU, VRAM, RAM theo GB, mạng tải xuống / lên.
+- Ô gõ chữ dùng bộ gõ của Windows (gõ tiếng Việt qua Unikey / IME được).
+- Lưu bố cục trong app, xuất / mở file `.json`, tự xoay vòng các màn 10–60 giây.
+- Cảnh báo quá nóng: viền đỏ nhấp nháy và dải báo khi CPU / GPU vượt ngưỡng.
+- Tự tắt màn khi khoá máy, sau N phút không dùng, hoặc ban đêm.
+- Tất cả do app tự vẽ (không dùng tài nguyên của hãng); ~0,05% CPU khi rảnh, nền chạy ~10 khung/giây.
 
 ### App
 - Khay hệ thống, đóng cửa sổ thì ẩn xuống khay, chỉ chạy một bản.
@@ -117,7 +129,11 @@ rgbsync-rs/
   src/pawnio.rs       PawnIOLib: module IntelMSR + SmbusI801
   src/sensors.rs      CPU/RAM (sysinfo), GPU (NVML), nhiệt CPU (MSR), nhiệt RAM (TSOD)
   src/disks.rs        ổ đĩa: nhiệt, SMART NVMe, phân vùng
+  src/lcd.rs          màn hình tản: giao thức USB, giải mã ảnh / GIF, luồng gửi, xoay vòng, lịch tắt
+  src/lcd_draw.rs     vẽ khung 320×240: thành phần, kiểu, bộ màu, màn dựng sẵn
   src/ui.rs           toàn bộ giao diện GPUI (4 trang, theme, khung mecha)
+  src/ui/lcd_page.rs  trình sửa màn hình tản
+  src/ui/lcd_text.rs  ô gõ chữ (bộ gõ Windows)
   src/icons.rs        icon SVG
   src/i18n.rs         bảng dịch Việt → Anh
   assets/             font Chakra Petch (OFL), icon app, ảnh trống thay ảnh sản phẩm (placeholder/)
@@ -135,6 +151,7 @@ PRODUCT.md            định hướng thiết kế giao diện
 
 - Giao thức LED tham khảo từ [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (RGB Fusion 2, ENE SMBus, Gigabyte RTX 50) và [GLACIS](https://github.com/hieu101193-eng/GLACIS).
 - [PawnIO](https://github.com/namazso/PawnIO) và các module của namazso.
+- Giao thức màn hình tản lấy từ [linux-thermalright-lcd-control](https://github.com/rejeb/linux-thermalright-lcd-control) (Apache-2.0).
 - Font [Chakra Petch](https://fonts.google.com/specimen/Chakra+Petch) — SIL Open Font License (`assets/fonts/OFL.txt`).
 - Tên và hình ảnh sản phẩm thuộc Gigabyte / AORUS và ADATA / XPG. Dự án cá nhân, không liên quan tới các hãng.
 

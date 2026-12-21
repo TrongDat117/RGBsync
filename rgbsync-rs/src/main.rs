@@ -9,6 +9,8 @@ mod fusion2;
 mod gpu_led;
 mod i18n;
 mod icons;
+mod lcd;
+mod lcd_draw;
 mod pawnio;
 mod sensors;
 mod sys;
@@ -70,6 +72,20 @@ fn tray_icon_rgba() -> tray_icon::Icon {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let tray_only = args.iter().any(|a| a == "--tray");
+    if let Some(i) = args.iter().position(|a| a == "--lcd-test") {
+        let swap = args.get(i + 1).is_some_and(|a| a == "swap");
+        let r = lcd::Lcd::open().and_then(|mut l| {
+            l.wh_order = !swap;
+            l.send_rgb(&lcd::test_pattern())
+        });
+        config::log(&format!("lcd-test swap={swap}: {r:?}"));
+        return;
+    }
+    // ve thu man hinh tan ra PNG (soat kieu): --lcd-png <mau|qa:...> <tep.png> [--pal x] [--media f] [--t giay]
+    if let Some(i) = args.iter().position(|a| a == "--lcd-png") {
+        lcd::dev_png(&args[i + 1..]);
+        return;
+    }
     if args.iter().any(|a| a == "--quit") {
         let _ = sys::single_instance("quit");
         return;

@@ -125,6 +125,105 @@ pub struct Config {
     pub rgb12v: Zone,
     /// vung LED card (thu tu giao dien)
     pub gpu_zones: Vec<Zone>,
+    /// man hinh LCD tren block tan nuoc
+    pub lcd: LcdCfg,
+}
+
+/// 1 thanh phan tren man hinh tan (toa do theo pixel man hinh 320x240)
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Widget {
+    /// "media" | "panel" | "gauge" | "value" | "bar" | "clock" | "date" | "text"
+    pub kind: String,
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+    /// nguon so lieu: cpu_t gpu_t ram_t disk_t cpu_l gpu_l ram_l cpu_clk gpu_w gpu_fan
+    pub src: String,
+    /// mau chinh; rong = tu doi theo nhiet / mau nhan
+    pub color: String,
+    /// chu tu nhap (kind = text) hoac nhan thay the
+    pub text: String,
+    /// kieu ve; rong = kieu mac dinh cua loai do
+    pub style: String,
+    /// do thi: so giay lich su
+    pub span: i32,
+    /// nguon phu (vong doi: vong trong)
+    pub src2: String,
+}
+impl Default for Widget {
+    fn default() -> Self {
+        Self { kind: "value".into(), x: 20, y: 20, w: 120, h: 70, src: "cpu_t".into(), color: String::new(), text: String::new(), style: String::new(), span: 120, src2: String::new() }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct LcdCfg {
+    pub on: bool,
+    /// xoay 180 do khi lap block nguoc
+    pub flip: bool,
+    /// do sang 10..100
+    pub brightness: i32,
+    /// anh / GIF nen (duong dan tren may)
+    pub media: String,
+    /// thu tu ve: dau danh sach ve truoc (nam duoi)
+    pub widgets: Vec<Widget>,
+    /// bo mau: aorus ice crimson toxic violet mono
+    pub palette: String,
+    /// header ghi (240, 320) thay vi (320, 240) - chot khi thu tren may
+    pub swap_wh: bool,
+    /// bo cuc da luu
+    pub saved: Vec<SavedLayout>,
+    /// tu xoay vong: "my" = bo cuc dang sua, "p:<mau>", "s:<ten da luu>"
+    pub rotate: Vec<String>,
+    /// giay moi trang; 0 = khong xoay
+    pub rotate_secs: i32,
+    /// canh bao nong: vien do nhap nhay + bang so
+    pub alert: bool,
+    pub alert_cpu: i32,
+    pub alert_gpu: i32,
+    /// tat man khi may khoa
+    pub lock_off: bool,
+    /// tat man sau n phut khong dung chuot / phim; 0 = khong
+    pub idle_off: i32,
+    /// tat man ban dem tu gio .. toi gio
+    pub night: bool,
+    pub night_from: i32,
+    pub night_to: i32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
+pub struct SavedLayout {
+    pub name: String,
+    pub palette: String,
+    pub widgets: Vec<Widget>,
+}
+impl Default for LcdCfg {
+    fn default() -> Self {
+        Self {
+            on: true,
+            flip: false,
+            brightness: 100,
+            media: String::new(),
+            widgets: crate::lcd_draw::preset("dual"),
+            swap_wh: false,
+            palette: "aorus".into(),
+            saved: Vec::new(),
+            rotate: Vec::new(),
+            rotate_secs: 0,
+            alert: true,
+            alert_cpu: 90,
+            alert_gpu: 85,
+            lock_off: true,
+            idle_off: 0,
+            night: false,
+            night_from: 23,
+            night_to: 7,
+        }
+    }
 }
 impl Default for Config {
     fn default() -> Self {
@@ -141,6 +240,7 @@ impl Default for Config {
             lang: String::new(),
             rgb12v: Zone::default(),
             gpu_zones: vec![Zone::default(); GPU_UI_ZONES],
+            lcd: LcdCfg::default(),
         }
     }
 }
