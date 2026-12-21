@@ -47,9 +47,12 @@ Other boards, RAM or cards may work if they use the same chips (IT5711/IT8297, E
 - Temperature chart for the last 10 minutes.
 
 ### Cooler screen (Thermalright Frozen Warframe SE)
-- Drag-and-drop editor with a live 2× preview: move, resize (handle in the corner), snap guides to screen edges and other components, arrow keys to nudge, Delete to remove, Ctrl+Z / Ctrl+Y undo / redo.
-- 16 ready-made screens picked from thumbnails (twin neon, big number, speedometers, dual ring, combat HUD, system card, aurora, analog clock, radar, embers, matrix, image / GIF ...), 6 color palettes.
-- 12 component types, each with its own styles: gauge (arc, ring, half, LED blocks, neon, dial, dual ring), number, bar, graph (10 min history), clock, date, part name, text, panel, animated background (aurora, color flow, radar, embers, matrix, stars, fire, plasma), decoration (HUD corners, tech grid, honeycomb, scanline, spinner, divider), image / GIF.
+- Drag-and-drop editor with a live 1.5× preview: move, resize (handle in the corner), snap guides to screen edges and other components, undo / redo.
+- Side panel in three tabs: **Widget** (position, size, style, data, label, text), **Presets & layouts**, **Screen settings**.
+- Fine control per widget: X / Y / width / height fields you can drag sideways or scroll over, number size and label size (30–300%), number / label / ring colours, show or hide label and unit, inner-ring source for the dual ring.
+- Keyboard: arrows nudge (Shift ×10), Ctrl + arrows resize, C / V centre, `[` `]` change layer, Tab cycles widgets, Ctrl+D duplicate, Delete remove, Ctrl+Z / Ctrl+Y undo / redo.
+- 16 ready-made screens sized for the 3.5" panel (big numbers, at most ~5 widgets each), picked from thumbnails: twin neon, big number, 6-tile grid, big half dial, speedometers, dual ring, combat HUD, aurora, analog clock, radar, embers, matrix, image / GIF ...; 6 colour palettes.
+- 12 component types, each with its own styles: gauge (arc, ring, half, LED blocks, neon, dial, dual ring), number (label, big, HUD frame, colour tile), bar, graph (10 min history), clock, date, part name, text, panel, animated background (aurora, color flow, radar, embers, matrix, stars, fire, plasma), decoration (HUD corners, tech grid, honeycomb, scanline, spinner, divider), image / GIF.
 - Data: CPU / GPU / RAM / drive temperature, load, clocks, GPU power / fan, VRAM, RAM in GB, network down / up.
 - Text fields work with the Windows input method (Vietnamese via Unikey / IME).
 - Save layouts in the app, export / import them as `.json`, auto-rotate between screens every 10–60 s.
@@ -63,6 +66,7 @@ Other boards, RAM or cards may work if they use the same chips (IT5711/IT8297, E
 - Vietnamese / English (switch in Settings; the first run follows the Windows display language).
 - Light / dark theme; Chakra Petch font.
 - On the home page, click the board / card / RAM photo to jump to its lighting, or a sensor row to jump to Sensors.
+- Built-in help: press **F1** (or the **?** button in the top bar) on any page. It opens on that page's topic and also covers all keyboard shortcuts and common problems (board not connected, lights fighting with GCC, RAM not changing colour, cooler screen stripes ...). Esc closes it.
 
 ## Installation
 
@@ -138,6 +142,7 @@ rgbsync-rs/
   src/ui.rs           the whole GPUI interface (4 pages, themes, mecha panels)
   src/ui/lcd_page.rs  cooler screen editor
   src/ui/lcd_text.rs  text input field (Windows IME)
+  src/ui/help.rs      F1 help overlay (topics per page, shortcuts, troubleshooting)
   src/icons.rs        SVG icons
   assets/             Chakra Petch font (OFL), app icon, empty placeholders for product photos
   pawnio/             signed PawnIO modules (IntelMSR, SmbusI801, LpcIO), LGPL-2.1

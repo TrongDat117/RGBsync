@@ -47,9 +47,12 @@ Main/RAM/card khác có thể chạy nếu dùng cùng chip (IT5711/IT8297, ENE,
 - Biểu đồ nhiệt 10 phút gần nhất.
 
 ### Màn hình tản nước (Thermalright Frozen Warframe SE)
-- Trình sửa kéo thả, xem trước trực tiếp phóng 2×: kéo, đổi cỡ (ô ở góc), đường gióng hút vào mép màn và thành phần khác, phím mũi tên để dịch, Delete để xoá, Ctrl+Z / Ctrl+Y hoàn tác / làm lại.
-- 16 màn dựng sẵn chọn bằng ảnh thu nhỏ (neon đôi, số lớn, đồng hồ tốc độ, vòng đôi, HUD chiến đấu, thẻ hệ thống, cực quang, đồng hồ kim, radar, tàn lửa, ma trận, ảnh / GIF ...), 6 bộ màu.
-- 12 loại thành phần, mỗi loại nhiều kiểu: vòng đo (cung, vòng kín, nửa vòng, khối LED, neon, đồng hồ kim, vòng đôi), số liệu, thanh, đồ thị (10 phút), đồng hồ, ngày, tên linh kiện, chữ, khung nền, nền chạy (cực quang, dải màu, radar, tàn lửa, ma trận, sao bay, lửa, plasma), trang trí (góc HUD, lưới kỹ thuật, tổ ong, vạch quét, vòng xoay, đường kẻ), ảnh / GIF.
+- Trình sửa kéo thả, xem trước trực tiếp phóng 1,5×: kéo, đổi cỡ (ô ở góc), đường gióng hút vào mép màn và thành phần khác, hoàn tác / làm lại.
+- Bảng bên phải chia 3 tab: **Thành phần** (vị trí, kích thước, kiểu, số liệu, nhãn, chữ), **Mẫu & bố cục**, **Cài đặt màn**.
+- Chỉnh chi tiết từng thành phần: ô X / Y / rộng / cao kéo ngang hoặc lăn chuột để đổi, cỡ số và cỡ nhãn (30–300%), màu số / nhãn / vòng, ẩn hiện nhãn và đơn vị, chọn số liệu cho vòng trong của vòng đôi.
+- Phím tắt: mũi tên dịch (Shift ×10), Ctrl + mũi tên đổi cỡ, C / V căn giữa, `[` `]` đổi lớp, Tab chọn ô kế, Ctrl+D nhân đôi, Delete xoá, Ctrl+Z / Ctrl+Y hoàn tác / làm lại.
+- 16 màn dựng sẵn làm cho cỡ màn 3,5" (số to, mỗi màn tối đa ~5 ô), chọn bằng ảnh thu nhỏ: neon đôi, số lớn, lưới 6 ô, nửa vòng lớn, đồng hồ tốc độ, vòng đôi, HUD chiến đấu, cực quang, đồng hồ kim, radar, tàn lửa, ma trận, ảnh / GIF ...; 6 bộ màu.
+- 12 loại thành phần, mỗi loại nhiều kiểu: vòng đo (cung, vòng kín, nửa vòng, khối LED, neon, đồng hồ kim, vòng đôi), số liệu (nhãn trên, số lớn, khung HUD, ô màu), thanh, đồ thị (10 phút), đồng hồ, ngày, tên linh kiện, chữ, khung nền, nền chạy (cực quang, dải màu, radar, tàn lửa, ma trận, sao bay, lửa, plasma), trang trí (góc HUD, lưới kỹ thuật, tổ ong, vạch quét, vòng xoay, đường kẻ), ảnh / GIF.
 - Số liệu: nhiệt / tải CPU, GPU, RAM, ổ đĩa, xung, công suất / quạt GPU, VRAM, RAM theo GB, mạng tải xuống / lên.
 - Ô gõ chữ dùng bộ gõ của Windows (gõ tiếng Việt qua Unikey / IME được).
 - Lưu bố cục trong app, xuất / mở file `.json`, tự xoay vòng các màn 10–60 giây.
@@ -63,6 +66,7 @@ Main/RAM/card khác có thể chạy nếu dùng cùng chip (IT5711/IT8297, ENE,
 - Tiếng Việt / tiếng Anh (đổi trong Cài đặt; lần đầu lấy theo ngôn ngữ Windows).
 - Giao diện sáng / tối, chữ Chakra Petch đủ dấu tiếng Việt.
 - Trang chủ bấm thẳng vào ảnh main / card / RAM để sang chỉnh đèn, bấm dòng cảm biến để sang trang Cảm biến.
+- Trợ giúp có sẵn: bấm **F1** (hoặc nút **?** trên thanh trên) ở bất kỳ trang nào. Trợ giúp mở đúng mục của trang đang xem, có thêm bảng phím tắt và các sự cố thường gặp (chưa kết nối bo mạch, đèn giành nhau với GCC, RAM không đổi màu, màn tản bị sọc ...). Esc để đóng.
 
 ## Cài đặt
 
@@ -137,6 +141,7 @@ rgbsync-rs/
   src/ui.rs           toàn bộ giao diện GPUI (4 trang, theme, khung mecha)
   src/ui/lcd_page.rs  trình sửa màn hình tản
   src/ui/lcd_text.rs  ô gõ chữ (bộ gõ Windows)
+  src/ui/help.rs      trợ giúp F1 (mục theo từng trang, phím tắt, sự cố thường gặp)
   src/icons.rs        icon SVG
   src/i18n.rs         bảng dịch Việt → Anh
   assets/             font Chakra Petch (OFL), icon app, ảnh trống thay ảnh sản phẩm (placeholder/)
