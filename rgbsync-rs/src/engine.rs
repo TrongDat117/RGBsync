@@ -266,8 +266,8 @@ fn effective(cfg: &Config, ident_board: bool) -> (Config, String) {
         c.direct.rgb12v = String::new();
         c.direct.speed = (c.effect.speed + 1).clamp(1, 10);
         mode = "direct".into();
-    } else if mode == "off" && ident_board {
-        // tat het, chi vung dang nhay thu sang
+    } else if mode == "off" && (ident_board || c.board_custom()) {
+        // tat cac cong theo chung; chi vung dang nhay thu / vung chinh rieng sang
         c.direct.anim = "solid".into();
         c.direct.color = "#000000".into();
         c.direct.rgb12v = "#000000".into();
@@ -633,7 +633,8 @@ fn gpu_targets(cfg: &Config, tv: Option<f32>, ident: Option<usize>) -> [GpuTgt; 
     }
     let base = gpu_target(cfg, tv);
     let mut out = [base; 6];
-    if !cfg.gpu.on || cfg.mode == "off" {
+    // Tat chung: base = den, nhung vung chinh rieng van sang theo cai dat rieng
+    if !cfg.gpu.on {
         return out;
     }
     let br = ((cfg.brightness as f32 / 10.0).round() as u8).max(1);

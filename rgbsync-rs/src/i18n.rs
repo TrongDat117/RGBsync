@@ -166,7 +166,6 @@ const VI_EN: &[(&str, &str)] = &[
     ("lạnh ≤ {}°  ·  nóng ≥ {}°", "cold ≤ {}°  ·  hot ≥ {}°"),
     ("Màu lạnh", "Cold color"),
     ("Màu nóng", "Hot color"),
-    ("Tất cả đèn đang tắt (main, RAM, card).", "All lights are off (board, RAM, GPU)."),
     ("Độ sáng · {}%", "Brightness · {}%"),
     ("Xem trước", "Preview"),
     ("{} khung/giây · {}", "{} fps · {}"),
@@ -309,6 +308,10 @@ const VI_EN: &[(&str, &str)] = &[
     ("Ô màu", "Color tile"),
     ("Đang nhường đèn cho GCC", "Yielding lighting to GCC"),
     ("Tự nhường đèn cho GCC", "Yield lighting to GCC"),
+    (
+        "Đèn đang tắt (main, RAM, card), trừ các vùng đang chỉnh riêng ở tab Từng vùng.",
+        "Lights are off (board, RAM, card), except zones set to Custom in the Per zone tab.",
+    ),
     (
         "Khi Gigabyte Control Center đang mở, app ngừng ghi đèn để không giành nhau; tắt GCC thì tự áp lại",
         "While Gigabyte Control Center is open the app stops writing the lights so they don't fight; it re-applies them when GCC quits",

@@ -303,11 +303,10 @@ impl RgbApp {
     fn preview(&self, cfg: &Config, dev: &str, n: usize) -> Vec<Rgb> {
         let t = self.t0.elapsed().as_secs_f32();
         let k = (cfg.brightness as f32 / 100.0).max(0.15);
-        let off = cfg.mode == "off" || (dev == "ram" && !cfg.ram.on) || (dev.starts_with("gpu") && !cfg.gpu.on);
-        if off {
+        if (dev == "ram" && !cfg.ram.on) || (dev.starts_with("gpu") && !cfg.gpu.on) {
             return vec![[0, 0, 0]; n];
         }
-        // vung chinh rieng (cong main / vung card)
+        // vung chinh rieng (cong main / vung card): khong phu thuoc che do chung, ke ca Tat
         if let Some(z) = cfg.zone(dev) {
             if !z.on {
                 return vec![[0, 0, 0]; n];
@@ -315,6 +314,9 @@ impl RgbApp {
             if !z.sync {
                 return zone_colors(cfg, z, n, t, k);
             }
+        }
+        if cfg.mode == "off" {
+            return vec![[0, 0, 0]; n];
         }
         match cfg.mode.as_str() {
             "effect" => {

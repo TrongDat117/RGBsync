@@ -300,7 +300,7 @@ impl RgbApp {
                     .child(self.swatches(t, "thot", &cfg.temp.hot, |c, v| c.temp.hot = v, cx));
             }
             _ => {
-                main = main.child(div().text_color(t.muted).child(tr("Tất cả đèn đang tắt (main, RAM, card).")));
+                main = main.child(div().text_color(t.muted).child(tr("Đèn đang tắt (main, RAM, card), trừ các vùng đang chỉnh riêng ở tab Từng vùng.")));
             }
         }
         if mode != "off" {
