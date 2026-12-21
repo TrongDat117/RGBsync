@@ -1354,7 +1354,32 @@ impl RgbApp {
                             .text_color(t.text2)
                             .child(div().size(px(7.)).rounded(px(4.)).bg(if st.board_ok { t.ok } else { t.bad }))
                             .child(if st.board_ok { tr("Bo mạch đã kết nối") } else { tr("Chưa kết nối") }),
-                    ),
+                    )
+                    // GCC dang mo: app tam ngung ghi den; bam de xem giai thich
+                    .when(st.gcc, |d| {
+                        d.child(
+                            div()
+                                .id("gcc-chip")
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .px(px(10.))
+                                .py(px(4.))
+                                .rounded(px(2.))
+                                .cursor_pointer()
+                                .bg(t.seg_bg)
+                                .border_1()
+                                .border_color(t.warm)
+                                .text_size(px(11.5))
+                                .text_color(t.text)
+                                .child(div().size(px(7.)).rounded(px(4.)).bg(t.warm))
+                                .child(tr("Đang nhường đèn cho GCC"))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.help = Some(help::TOPIC_TROUBLE);
+                                    cx.notify();
+                                })),
+                        )
+                    }),
             )
             // vung keo cua so
             .child(div().flex_1().h_full().window_control_area(WindowControlArea::Drag))
@@ -2280,6 +2305,11 @@ impl RgbApp {
                         tr("Đóng vào khay hệ thống"),
                         tr("Nút ĐÓNG chỉ ẩn cửa sổ, đèn vẫn chạy").into(),
                         self.toggle(t, "tray", cfg.close_to_tray, |c| c.close_to_tray = !c.close_to_tray, cx).into_any_element(),
+                    ))
+                    .child(item(
+                        tr("Tự nhường đèn cho GCC"),
+                        tr("Khi Gigabyte Control Center đang mở, app ngừng ghi đèn để không giành nhau; tắt GCC thì tự áp lại").into(),
+                        self.toggle(t, "ygcc", cfg.yield_gcc, |c| c.yield_gcc = !c.yield_gcc, cx).into_any_element(),
                     ))
                     .child(item(
                         "Ngôn ngữ · Language",

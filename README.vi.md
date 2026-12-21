@@ -62,6 +62,7 @@ Main/RAM/card khác có thể chạy nếu dùng cùng chip (IT5711/IT8297, ENE,
 
 ### App
 - Khay hệ thống, đóng cửa sổ thì ẩn xuống khay, chỉ chạy một bản.
+- Tự nhường Gigabyte Control Center: khi GCC (hoặc RGB Fusion) đang chạy, app ngừng ghi đèn main, RAM, card để hai bên không giành nhau, hiện nhãn vàng "Đang nhường đèn cho GCC", và tự áp lại đèn vài giây sau khi GCC tắt. Tắt được trong Cài đặt.
 - Khởi động cùng Windows qua Task Scheduler (quyền cao nhất, không hỏi UAC lúc bật máy).
 - Tiếng Việt / tiếng Anh (đổi trong Cài đặt; lần đầu lấy theo ngôn ngữ Windows).
 - Giao diện sáng / tối, chữ Chakra Petch đủ dấu tiếng Việt.

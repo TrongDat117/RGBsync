@@ -62,6 +62,7 @@ Other boards, RAM or cards may work if they use the same chips (IT5711/IT8297, E
 
 ### App
 - System tray; closing the window hides it to the tray; single instance.
+- Yields to Gigabyte Control Center: while GCC (or RGB Fusion) is running the app stops writing the board, RAM and card lighting so the two don't fight, shows an amber "Yielding lighting to GCC" badge, and re-applies its own lighting a few seconds after GCC quits. Can be turned off in Settings.
 - Start with Windows via Task Scheduler (highest privileges, no UAC prompt at boot).
 - Vietnamese / English (switch in Settings; the first run follows the Windows display language).
 - Light / dark theme; Chakra Petch font.

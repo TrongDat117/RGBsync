@@ -118,6 +118,8 @@ pub struct Config {
     pub gpu: OnOff,
     pub temp: Temp,
     pub close_to_tray: bool,
+    /// tam ngung ghi den khi Gigabyte Control Center dang mo
+    pub yield_gcc: bool,
     pub ui_theme: String,
     /// "vi" | "en"; rong = theo ngon ngu Windows
     pub lang: String,
@@ -245,6 +247,7 @@ impl Default for Config {
             gpu: OnOff::default(),
             temp: Temp::default(),
             close_to_tray: true,
+            yield_gcc: true,
             ui_theme: "dark".into(),
             lang: String::new(),
             rgb12v: Zone::default(),

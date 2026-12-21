@@ -76,6 +76,7 @@ const TOPICS: [(&str, &str, Lines); 8] = [
         &[
             ("Khởi động cùng Windows: chạy nền với quyền Admin khi đăng nhập để đèn và màn tản lên ngay.", "Start with Windows: runs in the background with Admin rights at sign-in so lighting and the cooler screen come up right away."),
             ("Đóng vào khay hệ thống: nút Đóng chỉ ẩn cửa sổ, đèn vẫn chạy. Mở lại bằng biểu tượng ở khay.", "Close to tray: the Close button only hides the window; lighting keeps running. Reopen from the tray icon."),
+            ("Tự nhường đèn cho GCC: khi Gigabyte Control Center mở, app ngừng ghi đèn (thanh trên hiện chấm vàng); GCC tắt thì app tự áp lại.", "Yield lighting to GCC: while Gigabyte Control Center is open the app stops writing the lights (amber dot in the top bar); when GCC quits the app re-applies them."),
             ("Ngôn ngữ giao diện: Tiếng Việt / English. Nút mặt trời / mặt trăng ở thanh trên đổi giao diện sáng / tối.", "Interface language: Tiếng Việt / English. The sun / moon button in the top bar switches light / dark."),
             ("Thiết bị: bật / tắt điều khiển đèn RAM và đèn card đồ hoạ.", "Devices: turn RAM and graphics-card lighting control on or off."),
         ],
@@ -96,7 +97,9 @@ const TOPICS: [(&str, &str, Lines); 8] = [
         "Troubleshooting",
         &[
             ("\"Chưa kết nối\": app không chạy quyền Admin, hoặc driver PawnIO chưa cài. Mở lại app bằng quyền Admin.", "\"Not connected\": the app isn't running as Admin, or the PawnIO driver isn't installed. Reopen the app as Admin."),
-            ("Đèn nhấp nháy loạn / không theo app: tắt Gigabyte Control Center (GCC) và app RGB khác — hai app cùng ghi vào chip sẽ giành nhau.", "Lights flicker / ignore the app: close Gigabyte Control Center (GCC) and other RGB apps — two apps writing the same chip fight each other."),
+            ("\"Đang nhường đèn cho GCC\": Gigabyte Control Center đang mở nên app tạm ngừng ghi đèn để hai bên không giành nhau. Thoát hẳn GCC (cả biểu tượng ở khay) là app tự áp lại đèn sau vài giây. Tắt tính năng này ở Cài đặt nếu muốn.", "\"Yielding lighting to GCC\": Gigabyte Control Center is open, so the app stops writing the lights so the two don't fight. Quit GCC completely (tray icon too) and the app re-applies its lighting within a few seconds. You can turn this off in Settings."),
+            ("Mẹo: chỉnh quạt trong BIOS (Smart Fan 6) không đụng tới đèn. Nếu dùng GCC chỉ để chỉnh quạt, gỡ module RGB Fusion trong GCC.", "Tip: setting fans in the BIOS (Smart Fan 6) never touches the lights. If you only use GCC for fans, uninstall its RGB Fusion module."),
+            ("Đèn nhấp nháy loạn / không theo app: tắt app RGB khác — hai app cùng ghi vào chip sẽ giành nhau.", "Lights flicker / ignore the app: close other RGB apps — two apps writing the same chip fight each other."),
             ("RAM không đổi màu: như trên, tắt app RGB khác rồi đổi chế độ một lần để app gửi lại màu.", "RAM doesn't change colour: as above, close other RGB apps, then switch mode once so the app resends the colours."),
             ("Đèn tắt khi đóng app: dùng Hiệu ứng chip rồi bấm Lưu vào bo mạch.", "Lights go off when the app closes: use a chip effect and press Save to board."),
             ("Màn tản bị sọc / lệch: bật Chế độ tương thích ở tab Cài đặt màn. Tắt app màn LCD khác (Thermalright, AORUS LCD) nếu đang chạy.", "Cooler screen shows stripes / skew: turn on Compatibility mode in the Screen settings tab. Close other LCD apps (Thermalright, AORUS LCD) if running."),
@@ -104,6 +107,9 @@ const TOPICS: [(&str, &str, Lines); 8] = [
         ],
     ),
 ];
+
+/// Muc "Su co thuong gap"
+pub(super) const TOPIC_TROUBLE: u8 = 7;
 
 /// Muc tro giup mac dinh cho trang dang mo
 pub(super) fn topic_for(p: Page) -> u8 {

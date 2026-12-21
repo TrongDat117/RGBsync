@@ -48,12 +48,16 @@ pub struct Status {
     pub lcd: String,
     pub fps: f32,
     pub temp_now: Option<f32>,
+    /// dang nhuong den cho Gigabyte Control Center
+    pub gcc: bool,
 }
 
 pub struct Shared {
     pub cfg: RwLock<Config>,
     pub status: RwLock<Status>,
     pub stop: AtomicBool,
+    /// GCC dang mo -> cac luong den ngung ghi
+    yielding: AtomicBool,
     led_sig: Signal,
     ram_sig: Signal,
     gpu_sig: Signal,
@@ -97,6 +101,7 @@ impl Engine {
             cfg: RwLock::new(Config::load()),
             status: RwLock::new(Status { board: "Chưa kết nối".into(), ram: "Đang dò…".into(), gpu: "Đang tắt".into(), lcd: "Đang dò…".into(), ..Default::default() }),
             stop: AtomicBool::new(false),
+            yielding: AtomicBool::new(false),
             led_sig: Signal::default(),
             ram_sig: Signal::default(),
             gpu_sig: Signal::default(),
@@ -118,6 +123,10 @@ impl Engine {
         {
             let s = sh.clone();
             threads.push(spawn("gpu", Box::new(move || gpu_loop(s))));
+        }
+        {
+            let s = sh.clone();
+            threads.push(spawn("gcc", Box::new(move || gcc_watch(s))));
         }
         {
             let (s, se) = (sh.clone(), sensors.clone());
@@ -270,6 +279,17 @@ fn led_loop(sh: Arc<Shared>, sensors: Arc<Sensors>) {
     let mut frames: Vec<Instant> = vec![];
     let t0 = Instant::now();
     while !sh.stop.load(Ordering::Relaxed) {
+        // GCC dang mo: nha thiet bi, khong ghi gi; GCC tat thi mo lai va ap lai tu dau
+        if sh.yielding.load(Ordering::Relaxed) {
+            if dev.is_open() {
+                dev.close();
+            }
+            applied = None;
+            last_12v = None;
+            sh.status.write().fps = 0.0;
+            sh.led_sig.wait(Duration::from_secs(1));
+            continue;
+        }
         if !dev.is_open() {
             match dev.open() {
                 Ok(()) => {
@@ -429,6 +449,33 @@ fn led_loop(sh: Arc<Shared>, sensors: Arc<Sensors>) {
     dev.close();
 }
 
+// ------------------------------------------------------- nhuong GCC --
+/// Cu 2 giay xem Gigabyte Control Center co mo khong. Co -> cac luong den ngung ghi
+/// (tranh hai app cung ghi vao chip gay nhap nhay); tat -> danh thuc de ap lai ngay.
+fn gcc_watch(sh: Arc<Shared>) {
+    let mut was = false;
+    while !sh.stop.load(Ordering::Relaxed) {
+        let on = sh.cfg.read().yield_gcc && crate::sys::gcc_running();
+        if on != was {
+            was = on;
+            sh.yielding.store(on, Ordering::Relaxed);
+            sh.status.write().gcc = on;
+            log(if on { "Gigabyte Control Center đang mở: tạm nhường đèn." } else { "Gigabyte Control Center đã tắt: áp lại đèn." });
+            if !on {
+                sh.led_sig.set();
+                sh.ram_sig.set();
+                sh.gpu_sig.set();
+            }
+        }
+        for _ in 0..8 {
+            if sh.stop.load(Ordering::Relaxed) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    }
+}
+
 // --------------------------------------------------------------- LED RAM --
 fn ram_target(cfg: &Config, tv: Option<f32>) -> (u8, Rgb, u8) {
     if !cfg.ram.on || cfg.mode == "off" {
@@ -506,6 +553,11 @@ fn ram_loop(sh: Arc<Shared>) {
     let mut applied = None;
     let mut last_t = Instant::now() - Duration::from_secs(10);
     while !sh.stop.load(Ordering::Relaxed) {
+        if sh.yielding.load(Ordering::Relaxed) {
+            applied = None;
+            sh.ram_sig.wait(Duration::from_secs(1));
+            continue;
+        }
         let cfg = sh.cfg.read().clone();
         let tgt = ram_target(&cfg, *sh.temp_val.lock());
         if Some(tgt) != applied && (cfg.mode != "temp" || last_t.elapsed() > Duration::from_secs(2)) {
@@ -626,6 +678,11 @@ fn gpu_loop(sh: Arc<Shared>) {
     let mut applied: Option<[GpuTgt; 6]> = None;
     let mut last_t = Instant::now() - Duration::from_secs(10);
     while !sh.stop.load(Ordering::Relaxed) {
+        if sh.yielding.load(Ordering::Relaxed) {
+            applied = None;
+            sh.gpu_sig.wait(Duration::from_secs(1));
+            continue;
+        }
         let cfg = sh.cfg.read().clone();
         let ident = sh.ident_key().and_then(|k| k.strip_prefix("gpu").and_then(|i| i.parse::<usize>().ok()));
         let tgt = gpu_targets(&cfg, *sh.temp_val.lock(), ident);

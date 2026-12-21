@@ -7,6 +7,32 @@ const TASK: &str = "RGBsync-rs";
 const NO_WINDOW: u32 = 0x0800_0000;
 pub const PORT: u16 = 47418;
 
+/// Ten tien trinh cua app den Gigabyte (GCC co RGB Fusion ben trong; RGB Fusion ban rieng cu)
+const GCC_PROCS: [&str; 3] = ["GCC.exe", "RGBFusion.exe", "RGBFusion2.exe"];
+
+/// Gigabyte Control Center / RGB Fusion co dang chay khong
+pub fn gcc_running() -> bool {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
+    unsafe {
+        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return false };
+        let mut e = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut found = false;
+        let mut ok = Process32FirstW(snap, &mut e).is_ok();
+        while ok {
+            let len = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
+            let name = String::from_utf16_lossy(&e.szExeFile[..len]);
+            if GCC_PROCS.iter().any(|p| name.eq_ignore_ascii_case(p)) {
+                found = true;
+                break;
+            }
+            ok = Process32NextW(snap, &mut e).is_ok();
+        }
+        let _ = CloseHandle(snap);
+        found
+    }
+}
+
 pub fn is_elevated() -> bool {
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
     use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
