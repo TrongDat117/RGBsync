@@ -1,20 +1,20 @@
 //! Giao dien GPUI kieu GLACIS: topbar bo tron, trang chu co anh san pham that, LED, cam bien, cai dat.
 
 use crate::config::{Config, Rgb, hex2rgb, hsv, rgb2hex, scale};
-use crate::i18n::{tf, tr};
 use crate::engine::{Engine, direct_colors, temp_color, temp_value, zone_colors};
+use crate::i18n::{tf, tr};
 use gpui::{
-    AnyElement, Context, Div, FontWeight, PathBuilder, canvas, point, Hsla, Image, ImageFormat, InteractiveElement, IntoElement,
-    ObjectFit, ParentElement, Render, SharedString, Stateful, StatefulInteractiveElement, Styled, Svg, Window, svg,
-    StyledImage, WindowControlArea, div, img, linear_color_stop, linear_gradient, prelude::FluentBuilder, px, rgba,
+    AnyElement, Context, Div, FontWeight, Hsla, Image, ImageFormat, InteractiveElement, IntoElement, ObjectFit, ParentElement, PathBuilder, Render,
+    SharedString, Stateful, StatefulInteractiveElement, Styled, StyledImage, Svg, Window, WindowControlArea, canvas, div, img, linear_color_stop,
+    linear_gradient, point, prelude::FluentBuilder, px, rgba, svg,
 };
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-mod lcd_page;
-mod lcd_text;
 mod help;
 mod home;
+mod lcd_page;
+mod lcd_text;
 mod led;
 mod sensors_page;
 mod settings;
@@ -168,10 +168,7 @@ static CARD_FRONT_PNG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/card_fr
 /// + vong halo (GIF) + quang mo, ghep san thanh WebP dong 480x200, 60 khung x 100 ms. GPUI tu phat.
 static GPU_HALO_WEBP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gpu_halo.webp"));
 
-const SWATCHES: [u32; 12] = [
-    0xFF0000, 0xFF5A00, 0xFFB000, 0xFFF200, 0x5CFF00, 0x00FF7A, 0x00E5FF, 0x00A2FF, 0x2E4BFF, 0x8A2EFF,
-    0xFF2EC8, 0xFFFFFF,
-];
+const SWATCHES: [u32; 12] = [0xFF0000, 0xFF5A00, 0xFFB000, 0xFFF200, 0x5CFF00, 0x00FF7A, 0x00E5FF, 0x00A2FF, 0x2E4BFF, 0x8A2EFF, 0xFF2EC8, 0xFFFFFF];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
@@ -237,12 +234,8 @@ impl RgbApp {
         // lam tuoi giao dien: 15 khung/giay khi co hoat anh, con lai 1 lan/giay
         cx.spawn(async move |this, cx| {
             loop {
-                let fast = this
-                    .update(cx, |v, _| v.animating())
-                    .unwrap_or(false);
-                cx.background_executor()
-                    .timer(if fast { Duration::from_millis(66) } else { Duration::from_millis(1000) })
-                    .await;
+                let fast = this.update(cx, |v, _| v.animating()).unwrap_or(false);
+                cx.background_executor().timer(if fast { Duration::from_millis(66) } else { Duration::from_millis(1000) }).await;
                 if this.update(cx, |_, cx| cx.notify()).is_err() {
                     break;
                 }
@@ -386,7 +379,6 @@ impl RgbApp {
         }
         d
     }
-
 }
 
 // --------------------------------------------------------------- render --
@@ -395,13 +387,11 @@ impl Render for RgbApp {
         let cfg = self.eng.cfg();
         let t = theme(cfg.ui_theme != "light");
         if let Some((_, at)) = &self.toast
-            && at.elapsed() > Duration::from_secs(3) {
-                self.toast = None;
-            }
-        self.eng
-            .sensors
-            .want_detail
-            .store(self.page == Page::Sensors, std::sync::atomic::Ordering::Relaxed);
+            && at.elapsed() > Duration::from_secs(3)
+        {
+            self.toast = None;
+        }
+        self.eng.sensors.want_detail.store(self.page == Page::Sensors, std::sync::atomic::Ordering::Relaxed);
         if self.page == Page::Lcd {
             self.refresh_lcd_preview(&cfg, window, cx);
             // nhan Ctrl+Z / Ctrl+Y (app khong co o nhap chu nao)
@@ -444,15 +434,11 @@ impl Render for RgbApp {
             .text_color(t.text)
             .font_family("Segoe UI")
             .text_size(px(13.5))
-            .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .right_0()
-                    .h(px(420.))
-                    .bg(linear_gradient(180., linear_color_stop(col_a(amb, amb_a), 0.0), linear_color_stop(c(0x00000000), 1.0))),
-            )
+            .child(div().absolute().top_0().left_0().right_0().h(px(420.)).bg(linear_gradient(
+                180.,
+                linear_color_stop(col_a(amb, amb_a), 0.0),
+                linear_color_stop(c(0x00000000), 1.0),
+            )))
             .child(
                 div()
                     .relative()
@@ -466,15 +452,14 @@ impl Render for RgbApp {
             )
             .when_some(self.toast.clone(), |d, (msg, _)| {
                 d.child(
-                    div().absolute().bottom(px(24.)).left_0().right_0().flex().justify_center().child(
-                        div()
-                            .px(px(16.))
-                            .py(px(10.))
-                            .rounded(px(2.))
-                            .bg(t.seg_on)
-                            .text_color(t.seg_on_text)
-                            .child(msg),
-                    ),
+                    div()
+                        .absolute()
+                        .bottom(px(24.))
+                        .left_0()
+                        .right_0()
+                        .flex()
+                        .justify_center()
+                        .child(div().px(px(16.)).py(px(10.)).rounded(px(2.)).bg(t.seg_on).text_color(t.seg_on_text).child(msg)),
                 )
             })
             .children(help)
@@ -596,13 +581,10 @@ impl RgbApp {
                         cx.notify();
                     })),
             )
-            .child(
-                icon_btn(t, "theme", if dark { "sun" } else { "moon" })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.set(move |c| c.ui_theme = if dark { "light".into() } else { "dark".into() });
-                        cx.notify();
-                    })),
-            )
+            .child(icon_btn(t, "theme", if dark { "sun" } else { "moon" }).on_click(cx.listener(move |this, _, _, cx| {
+                this.set(move |c| c.ui_theme = if dark { "light".into() } else { "dark".into() });
+                cx.notify();
+            })))
             .child(icon_btn(t, "min", "minus").on_click(|_, window, _| window.minimize_window()))
             .child(
                 div()
@@ -644,5 +626,4 @@ impl RgbApp {
         }
         cx.notify();
     }
-
 }

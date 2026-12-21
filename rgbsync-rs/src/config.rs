@@ -67,17 +67,8 @@ pub struct Direct {
 }
 impl Default for Direct {
     fn default() -> Self {
-        let headers = (1..=4)
-            .map(|i| (format!("d{i}"), Header { name: format!("D_LED{i}"), ..Default::default() }))
-            .collect();
-        Self {
-            anim: "rainbow".into(),
-            color: "#00A2FF".into(),
-            color2: "#FF2E63".into(),
-            speed: 5,
-            rgb12v: "#00A2FF".into(),
-            headers,
-        }
+        let headers = (1..=4).map(|i| (format!("d{i}"), Header { name: format!("D_LED{i}"), ..Default::default() })).collect();
+        Self { anim: "rainbow".into(), color: "#00A2FF".into(), color2: "#FF2E63".into(), speed: 5, rgb12v: "#00A2FF".into(), headers }
     }
 }
 
@@ -165,7 +156,25 @@ pub struct Widget {
 }
 impl Default for Widget {
     fn default() -> Self {
-        Self { kind: "value".into(), x: 20, y: 20, w: 120, h: 70, src: "cpu_t".into(), color: String::new(), text: String::new(), style: String::new(), span: 120, src2: String::new(), nsz: 100, lsz: 100, ncolor: String::new(), lcolor: String::new(), nolabel: false, nounit: false }
+        Self {
+            kind: "value".into(),
+            x: 20,
+            y: 20,
+            w: 120,
+            h: 70,
+            src: "cpu_t".into(),
+            color: String::new(),
+            text: String::new(),
+            style: String::new(),
+            span: 120,
+            src2: String::new(),
+            nsz: 100,
+            lsz: 100,
+            ncolor: String::new(),
+            lcolor: String::new(),
+            nolabel: false,
+            nounit: false,
+        }
     }
 }
 
@@ -311,9 +320,10 @@ impl Config {
         let p = dir().join("config.json");
         let tmp = p.with_extension("json.tmp");
         if let Ok(s) = serde_json::to_string_pretty(self)
-            && std::fs::write(&tmp, s).is_ok() {
-                let _ = std::fs::rename(&tmp, &p);
-            }
+            && std::fs::write(&tmp, s).is_ok()
+        {
+            let _ = std::fs::rename(&tmp, &p);
+        }
     }
 }
 

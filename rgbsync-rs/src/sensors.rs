@@ -1,9 +1,9 @@
 //! Cam bien: CPU/RAM (sysinfo), GPU (NVML), nhiet CPU (MSR qua PawnIO).
 
+use crate::disks::Disk;
 use crate::pawnio::IntelMsr;
 use nvml_wrapper::Nvml;
 use nvml_wrapper::enum_wrappers::device::{Clock, TemperatureSensor};
-use crate::disks::Disk;
 use parking_lot::RwLock;
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -79,10 +79,7 @@ impl Sensors {
         let stop = Arc::new(AtomicBool::new(false));
         let want = Arc::new(AtomicBool::new(false));
         let (s2, e2, st2, w2) = (snap.clone(), extra.clone(), stop.clone(), want.clone());
-        std::thread::Builder::new()
-            .name("sensors".into())
-            .spawn(move || run(s2, e2, st2, w2))
-            .ok();
+        std::thread::Builder::new().name("sensors".into()).spawn(move || run(s2, e2, st2, w2)).ok();
         Self { snap, extra, want_detail: want, stop }
     }
 
@@ -133,9 +130,7 @@ fn run(snap: Arc<RwLock<Snapshot>>, extra: Arc<RwLock<Extra>>, stop: Arc<AtomicB
     let mut dl: Option<sysinfo::Disks> = None;
     let mut tick: u64 = 0;
     let Ok(mut sys) = System::new_with_specifics(
-        RefreshKind::nothing()
-            .with_cpu(CpuRefreshKind::nothing().with_usage().with_frequency())
-            .with_memory(MemoryRefreshKind::nothing().with_ram()),
+        RefreshKind::nothing().with_cpu(CpuRefreshKind::nothing().with_usage().with_frequency()).with_memory(MemoryRefreshKind::nothing().with_ram()),
     ) else {
         return;
     };
@@ -146,9 +141,10 @@ fn run(snap: Arc<RwLock<Snapshot>>, extra: Arc<RwLock<Extra>>, stop: Arc<AtomicB
         sys.refresh_cpu_all();
         s.cpu_name = sys.cpus().first().map(|c| c.brand().trim().to_string()).unwrap_or_default();
         if let Some(n) = &nvml
-            && let Ok(d) = n.device_by_index(0) {
-                s.gpu_name = d.name().unwrap_or_default();
-            }
+            && let Ok(d) = n.device_by_index(0)
+        {
+            s.gpu_name = d.name().unwrap_or_default();
+        }
         if let Err(e) = &msr {
             s.cpu_temp_err = e.to_string();
             crate::config::log(&format!("MSR: {e}"));
@@ -209,9 +205,10 @@ fn run(snap: Arc<RwLock<Snapshot>>, extra: Arc<RwLock<Extra>>, stop: Arc<AtomicB
         }
         // nhiet RAM: 5 s / lan
         if tick.is_multiple_of(5)
-            && let Some(r) = ts.as_mut() {
-                s.ram_temps = r.read();
-            }
+            && let Some(r) = ts.as_mut()
+        {
+            s.ram_temps = r.read();
+        }
         // o dia: 10 s / lan (IOCTL nhe)
         if tick.is_multiple_of(10) {
             let d = crate::disks::scan(&volumes(&mut dl));

@@ -16,12 +16,8 @@ pub const EFFECT_CYCLE: u8 = 4;
 pub const EFFECT_WAVE: u8 = 6;
 
 /// (id, ten, header goi mau tung LED, chi so dled)
-pub const ARGB_HEADERS: [(&str, &str, u8, usize); 4] = [
-    ("d1", "D_LED1", 0x58, 0),
-    ("d2", "D_LED2", 0x59, 1),
-    ("d3", "D_LED3", 0x62, 2),
-    ("d4", "D_LED4", 0x63, 3),
-];
+pub const ARGB_HEADERS: [(&str, &str, u8, usize); 4] =
+    [("d1", "D_LED1", 0x58, 0), ("d2", "D_LED2", 0x59, 1), ("d3", "D_LED3", 0x62, 2), ("d4", "D_LED4", 0x63, 3)];
 const STRIP_MASK_ALL: u8 = 0x01 | 0x02 | 0x08 | 0x10 | 0x20 | 0x40;
 
 pub type Rgb = [u8; 3];
@@ -66,9 +62,7 @@ impl Fusion2 {
 
     pub fn open(&mut self) -> Result<()> {
         let api = HidApi::new().context("hidapi")?;
-        let found = api.device_list().find(|d| {
-            d.vendor_id() == VID && PIDS.contains(&d.product_id()) && d.usage_page() == 0xFF89 && d.usage() == 0xCC
-        });
+        let found = api.device_list().find(|d| d.vendor_id() == VID && PIDS.contains(&d.product_id()) && d.usage_page() == 0xFF89 && d.usage() == 0xCC);
         let d = found.ok_or_else(|| anyhow!("{}", crate::i18n::tr("Không tìm thấy bộ điều khiển RGB Fusion 2 (ITE 048D:5711).")))?;
         let pid = d.product_id();
         let dev = d.open_device(&api).context("mở HID")?;
@@ -131,10 +125,7 @@ impl Fusion2 {
             product: name,
             fw: format!("{fw:08X}"),
             chip_id: format!("{chip_id:08X}"),
-            headers: ARGB_HEADERS
-                .iter()
-                .map(|(id, nm, _, i)| (id.to_string(), nm.to_string(), self.dled[*i].is_some()))
-                .collect(),
+            headers: ARGB_HEADERS.iter().map(|(id, nm, _, i)| (id.to_string(), nm.to_string(), self.dled[*i].is_some())).collect(),
         };
         Ok(())
     }

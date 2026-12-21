@@ -106,11 +106,10 @@ impl RgbApp {
         match key {
             "enter" => self.lcd_text_commit(),
             "escape" => self.lcd_text_cancel(),
-            "backspace"
-                if te.marked.is_none() => {
-                    te.buf.pop();
-                    self.lcd_text_apply(false);
-                }
+            "backspace" if te.marked.is_none() => {
+                te.buf.pop();
+                self.lcd_text_apply(false);
+            }
             _ => {}
         }
         true
@@ -140,9 +139,12 @@ impl RgbApp {
             .child(div().text_color(if empty { t.muted } else { t.text }).child(if empty && editing.is_none() { placeholder.to_string() } else { shown }))
             .when(editing.is_some(), |d| {
                 d.child(div().ml(px(1.)).w(px(2.)).h(px(15.)).bg(t.accent)).child(
-                    canvas(|_, _, _| {}, move |b, _, window, cx| {
-                        window.handle_input(&focus, ElementInputHandler::new(b, entity.clone()), cx);
-                    })
+                    canvas(
+                        |_, _, _| {},
+                        move |b, _, window, cx| {
+                            window.handle_input(&focus, ElementInputHandler::new(b, entity.clone()), cx);
+                        },
+                    )
                     .absolute()
                     .inset_0(),
                 )

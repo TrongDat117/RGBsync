@@ -99,7 +99,13 @@ impl Engine {
     pub fn start() -> Self {
         let sh = Arc::new(Shared {
             cfg: RwLock::new(Config::load()),
-            status: RwLock::new(Status { board: "Chưa kết nối".into(), ram: "Đang dò…".into(), gpu: "Đang tắt".into(), lcd: "Đang dò…".into(), ..Default::default() }),
+            status: RwLock::new(Status {
+                board: "Chưa kết nối".into(),
+                ram: "Đang dò…".into(),
+                gpu: "Đang tắt".into(),
+                lcd: "Đang dò…".into(),
+                ..Default::default()
+            }),
             stop: AtomicBool::new(false),
             yielding: AtomicBool::new(false),
             led_sig: Signal::default(),
@@ -421,7 +427,13 @@ fn led_loop(sh: Arc<Shared>, sensors: Arc<Sensors>) {
                 || (mode != "temp" && dc.anim != "solid")
                 || dc.headers.values().any(|h| h.z.on && !h.z.sync && h.z.anim != "solid")
                 || (z12.on && !z12.sync && z12.anim != "solid");
-            Ok(if moving { 0.05 } else if mode == "temp" { 0.25 } else { 0.5 })
+            Ok(if moving {
+                0.05
+            } else if mode == "temp" {
+                0.25
+            } else {
+                0.5
+            })
         })();
         match res {
             Ok(wait) if wait < 0.0 => {

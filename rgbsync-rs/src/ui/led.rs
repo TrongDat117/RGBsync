@@ -4,9 +4,7 @@ use super::*;
 
 impl RgbApp {
     pub(super) fn led_bar(colors: &[Rgb], h: f32) -> Div {
-        div().flex().gap(px(2.)).h(px(h)).children(colors.iter().map(|c| {
-            div().flex_1().h_full().rounded(px(2.)).bg(col(*c))
-        }))
+        div().flex().gap(px(2.)).h(px(h)).children(colors.iter().map(|c| div().flex_1().h_full().rounded(px(2.)).bg(col(*c))))
     }
 
     /// Tab trang LED: che do chung / tung vung (trang thai giao dien, khong luu cau hinh)
@@ -27,13 +25,11 @@ impl RgbApp {
                     cx.notify();
                 }))
         };
-        div()
-            .flex()
-            .gap(px(22.))
-            .border_b_1()
-            .border_color(t.line)
-            .child(tab(0, tr("Chế độ chung"), !self.led_zones))
-            .child(tab(1, tr("Từng vùng"), self.led_zones))
+        div().flex().gap(px(22.)).border_b_1().border_color(t.line).child(tab(0, tr("Chế độ chung"), !self.led_zones)).child(tab(
+            1,
+            tr("Từng vùng"),
+            self.led_zones,
+        ))
     }
 
     /// Danh sach vung (cong tren main, vung tren card) + bang chinh vung dang chon
@@ -48,13 +44,11 @@ impl RgbApp {
         for (i, &&(key, tid, name, group)) in zones.iter().enumerate() {
             let name = tr(name);
             if group / 2 != last_group / 2 || last_group == 9 {
-                list = list.child(
-                    div()
-                        .mt(px(if last_group == 9 { 0. } else { 8. }))
-                        .text_size(px(12.))
-                        .text_color(t.muted)
-                        .child(if group < 2 { tr("Bo mạch chủ") } else { "Card AORUS 5060" }),
-                );
+                list = list.child(div().mt(px(if last_group == 9 { 0. } else { 8. })).text_size(px(12.)).text_color(t.muted).child(if group < 2 {
+                    tr("Bo mạch chủ")
+                } else {
+                    "Card AORUS 5060"
+                }));
             }
             last_group = group;
             let z = cfg.zone(key).cloned().unwrap_or_default();
@@ -81,21 +75,20 @@ impl RgbApp {
                     .border_color(if is_sel { t.accent } else { t.line })
                     .when(is_sel, |d| d.bg(t.panel2))
                     .when(!is_sel, |d| d.hover(|s| s.bg(t.panel2)))
-                    .child(
-                        div()
-                            .size(px(14.))
-                            .rounded(px(2.))
-                            .bg(if dot == [0, 0, 0] { t.seg_bg } else { col(dot) })
-                            .border_1()
-                            .border_color(t.line),
-                    )
+                    .child(div().size(px(14.)).rounded(px(2.)).bg(if dot == [0, 0, 0] { t.seg_bg } else { col(dot) }).border_1().border_color(t.line))
                     .child(div().flex_1().text_size(px(13.)).font_weight(FontWeight::MEDIUM).child(name))
                     .child(div().text_size(px(11.5)).text_color(if z.sync || !z.on { t.muted } else { t.accent }).child(state))
-                    .child(self.toggle(t, tid, z.on, move |c| {
-                        if let Some(z) = c.zone_mut(key) {
-                            z.on = !z.on;
-                        }
-                    }, cx))
+                    .child(self.toggle(
+                        t,
+                        tid,
+                        z.on,
+                        move |c| {
+                            if let Some(z) = c.zone_mut(key) {
+                                z.on = !z.on;
+                            }
+                        },
+                        cx,
+                    ))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.zone_sel = key;
                         cx.notify();
@@ -111,43 +104,38 @@ impl RgbApp {
             1 => tr("Cổng RGB 12V (4 chân) trên main, cả dải 1 màu"),
             _ => tr("Vùng LED trên card đồ họa"),
         };
-        let mut ed = div()
-            .flex_1()
-            .flex()
-            .flex_col()
-            .gap(px(16.))
-            .child(
-                div()
-                    .flex()
-                    .items_start()
-                    .justify_between()
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(2.))
-                            .child(div().font_family(DISPLAY).text_size(px(19.)).font_weight(FontWeight::SEMIBOLD).child(name))
-                            .child(div().text_size(px(12.)).text_color(t.muted).child(gname)),
-                    )
-                    .child(
-                        div()
-                            .id("ident")
-                            .px(px(14.))
-                            .py(px(8.))
-                            .rounded(px(2.))
-                            .border_1()
-                            .border_color(t.line)
-                            .text_size(px(12.5))
-                            .cursor_pointer()
-                            .hover(|s| s.bg(t.panel2))
-                            .child(tr("Nháy thử vùng này"))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.eng.identify(key);
-                                this.toast = Some((tf("{}: nháy trắng ~3 giây, các vùng khác tắt tạm.", &[&name]), Instant::now()));
-                                cx.notify();
-                            })),
-                    ),
-            );
+        let mut ed = div().flex_1().flex().flex_col().gap(px(16.)).child(
+            div()
+                .flex()
+                .items_start()
+                .justify_between()
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.))
+                        .child(div().font_family(DISPLAY).text_size(px(19.)).font_weight(FontWeight::SEMIBOLD).child(name))
+                        .child(div().text_size(px(12.)).text_color(t.muted).child(gname)),
+                )
+                .child(
+                    div()
+                        .id("ident")
+                        .px(px(14.))
+                        .py(px(8.))
+                        .rounded(px(2.))
+                        .border_1()
+                        .border_color(t.line)
+                        .text_size(px(12.5))
+                        .cursor_pointer()
+                        .hover(|s| s.bg(t.panel2))
+                        .child(tr("Nháy thử vùng này"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.eng.identify(key);
+                            this.toast = Some((tf("{}: nháy trắng ~3 giây, các vùng khác tắt tạm.", &[&name]), Instant::now()));
+                            cx.notify();
+                        })),
+                ),
+        );
         if !z.on {
             return div()
                 .flex()
@@ -173,48 +161,54 @@ impl RgbApp {
             cx,
         ));
         if z.sync {
-            ed = ed.child(
-                div()
-                    .text_size(px(12.5))
-                    .text_color(t.text2)
-                    .child(tf("Đang chạy theo: {}.", &[&Self::mode_summary(cfg)])),
-            );
+            ed = ed.child(div().text_size(px(12.5)).text_color(t.text2).child(tf("Đang chạy theo: {}.", &[&Self::mode_summary(cfg)])));
         } else {
-            let mut anims: Vec<(String, &'static str)> = vec![
-                ("solid".into(), tr("Một màu")),
-                ("breathe".into(), tr("Thở")),
-                ("flash".into(), tr("Nhấp nháy")),
-                ("spectrum".into(), tr("Đổi màu")),
-            ];
+            let mut anims: Vec<(String, &'static str)> =
+                vec![("solid".into(), tr("Một màu")), ("breathe".into(), tr("Thở")), ("flash".into(), tr("Nhấp nháy")), ("spectrum".into(), tr("Đổi màu"))];
             if group != 1 {
                 anims.push(("rainbow".into(), if group == 2 { tr("Sóng") } else { tr("Cầu vồng") }));
             }
-            ed = ed.child(label(t, tr("Hiệu ứng"))).child(self.seg(t, "zanim", &anims, z.anim.clone(), move |c, v| {
-                if let Some(z) = c.zone_mut(key) {
-                    z.anim = v;
-                }
-            }, cx));
-            if matches!(z.anim.as_str(), "solid" | "breathe" | "flash") {
-                ed = ed.child(label(t, tr("Màu"))).child(self.swatches(t, "zcol", &z.color, move |c, v| {
+            ed = ed.child(label(t, tr("Hiệu ứng"))).child(self.seg(
+                t,
+                "zanim",
+                &anims,
+                z.anim.clone(),
+                move |c, v| {
                     if let Some(z) = c.zone_mut(key) {
-                        z.color = v;
+                        z.anim = v;
                     }
-                }, cx));
+                },
+                cx,
+            ));
+            if matches!(z.anim.as_str(), "solid" | "breathe" | "flash") {
+                ed = ed.child(label(t, tr("Màu"))).child(self.swatches(
+                    t,
+                    "zcol",
+                    &z.color,
+                    move |c, v| {
+                        if let Some(z) = c.zone_mut(key) {
+                            z.color = v;
+                        }
+                    },
+                    cx,
+                ));
             }
             if z.anim != "solid" {
-                ed = ed.child(label(t, tf("Tốc độ · {}", &[&z.speed]))).child(self.steps(t, "zsp", 10, z.speed, move |c, v| {
-                    if let Some(z) = c.zone_mut(key) {
-                        z.speed = v;
-                    }
-                }, cx));
+                ed = ed.child(label(t, tf("Tốc độ · {}", &[&z.speed]))).child(self.steps(
+                    t,
+                    "zsp",
+                    10,
+                    z.speed,
+                    move |c, v| {
+                        if let Some(z) = c.zone_mut(key) {
+                            z.speed = v;
+                        }
+                    },
+                    cx,
+                ));
             }
             if group == 2 {
-                ed = ed.child(
-                    div()
-                        .text_size(px(11.5))
-                        .text_color(t.muted)
-                        .child(tr("Card tự chạy hiệu ứng; độ sáng lấy theo độ sáng chung.")),
-                );
+                ed = ed.child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Card tự chạy hiệu ứng; độ sáng lấy theo độ sáng chung.")));
             }
         }
         ed = ed.child(div().flex_1()).child(Self::led_bar(&self.preview(cfg, key, 30), 10.));
@@ -225,13 +219,10 @@ impl RgbApp {
     pub(super) fn page_led(&self, t: &Theme, cfg: &Config, cx: &mut Context<Self>) -> impl IntoElement {
         let st = self.eng.status();
         let mode = cfg.mode.clone();
-        let modes = [("effect".to_string(), tr("Hiệu ứng chip")), ("direct".into(), tr("Trực tiếp")), ("temp".into(), tr("Theo nhiệt độ")), ("off".into(), tr("Tắt"))];
-        let mut main = div()
-            .flex()
-            .flex_col()
-            .gap(px(18.))
-            .child(label(t, tr("Chế độ")))
-            .child(self.seg(t, "mode", &modes, mode.clone(), |c, v| c.mode = v, cx));
+        let modes =
+            [("effect".to_string(), tr("Hiệu ứng chip")), ("direct".into(), tr("Trực tiếp")), ("temp".into(), tr("Theo nhiệt độ")), ("off".into(), tr("Tắt"))];
+        let mut main =
+            div().flex().flex_col().gap(px(18.)).child(label(t, tr("Chế độ"))).child(self.seg(t, "mode", &modes, mode.clone(), |c, v| c.mode = v, cx));
 
         match mode.as_str() {
             "effect" => {
@@ -242,16 +233,19 @@ impl RgbApp {
                     ("cycle".into(), tr("Đổi màu")),
                     ("wave".into(), tr("Sóng")),
                 ];
-                main = main
-                    .child(label(t, tr("Hiệu ứng")))
-                    .child(self.seg(t, "ekind", &kinds, cfg.effect.kind.clone(), |c, v| c.effect.kind = v, cx));
+                main = main.child(label(t, tr("Hiệu ứng"))).child(self.seg(t, "ekind", &kinds, cfg.effect.kind.clone(), |c, v| c.effect.kind = v, cx));
                 // Doi mau / Song tu chay het dai mau: o chon mau khong co tac dung -> an
                 if uses_color(cfg) {
                     main = main.child(label(t, tr("Màu"))).child(self.swatches(t, "ecol", &cfg.effect.color, |c, v| c.effect.color = v, cx));
                 }
-                main = main
-                    .child(label(t, tf("Tốc độ · {}", &[&(cfg.effect.speed + 1)])))
-                    .child(self.steps(t, "esp", 10, cfg.effect.speed + 1, |c, v| c.effect.speed = v - 1, cx));
+                main = main.child(label(t, tf("Tốc độ · {}", &[&(cfg.effect.speed + 1)]))).child(self.steps(
+                    t,
+                    "esp",
+                    10,
+                    cfg.effect.speed + 1,
+                    |c, v| c.effect.speed = v - 1,
+                    cx,
+                ));
             }
             "direct" => {
                 let anims = [
@@ -261,20 +255,28 @@ impl RgbApp {
                     ("breathe".into(), tr("Thở")),
                     ("gradient".into(), tr("Chuyển sắc")),
                 ];
-                main = main
-                    .child(label(t, tr("Hoạt ảnh (app vẽ từng LED)")))
-                    .child(self.seg(t, "anim", &anims, cfg.direct.anim.clone(), |c, v| c.direct.anim = v, cx));
+                main = main.child(label(t, tr("Hoạt ảnh (app vẽ từng LED)"))).child(self.seg(
+                    t,
+                    "anim",
+                    &anims,
+                    cfg.direct.anim.clone(),
+                    |c, v| c.direct.anim = v,
+                    cx,
+                ));
                 if uses_color(cfg) {
                     main = main.child(label(t, tr("Màu chính"))).child(self.swatches(t, "dcol", &cfg.direct.color, |c, v| c.direct.color = v, cx));
                 }
                 if cfg.direct.anim == "gradient" {
-                    main = main
-                        .child(label(t, tr("Màu thứ hai")))
-                        .child(self.swatches(t, "dcol2", &cfg.direct.color2, |c, v| c.direct.color2 = v, cx));
+                    main = main.child(label(t, tr("Màu thứ hai"))).child(self.swatches(t, "dcol2", &cfg.direct.color2, |c, v| c.direct.color2 = v, cx));
                 }
-                main = main
-                    .child(label(t, tf("Tốc độ · {}", &[&cfg.direct.speed])))
-                    .child(self.steps(t, "dsp", 10, cfg.direct.speed, |c, v| c.direct.speed = v, cx));
+                main = main.child(label(t, tf("Tốc độ · {}", &[&cfg.direct.speed]))).child(self.steps(
+                    t,
+                    "dsp",
+                    10,
+                    cfg.direct.speed,
+                    |c, v| c.direct.speed = v,
+                    cx,
+                ));
             }
             "temp" => {
                 let srcs = [("cpu".to_string(), "CPU"), ("gpu".into(), "GPU"), ("max".into(), tr("Cao nhất"))];
@@ -289,12 +291,7 @@ impl RgbApp {
                             .gap(px(12.))
                             .child(div().size(px(36.)).rounded(px(2.)).bg(col(temp_color(cfg, v))))
                             .child(div().font_family(DISPLAY).text_size(px(26.)).font_weight(FontWeight::BOLD).child(fmt(v, 0, "°C")))
-                            .child(
-                                div()
-                                    .text_color(t.muted)
-                                    .text_size(px(12.))
-                                    .child(tf("lạnh ≤ {}°  ·  nóng ≥ {}°", &[&cfg.temp.low, &cfg.temp.high])),
-                            ),
+                            .child(div().text_color(t.muted).text_size(px(12.)).child(tf("lạnh ≤ {}°  ·  nóng ≥ {}°", &[&cfg.temp.low, &cfg.temp.high]))),
                     )
                     .child(label(t, tr("Màu lạnh")))
                     .child(self.swatches(t, "tcold", &cfg.temp.cold, |c, v| c.temp.cold = v, cx))
@@ -307,38 +304,32 @@ impl RgbApp {
         }
         if mode != "off" {
             let b = (cfg.brightness / 10).clamp(1, 10);
-            main = main
-                .child(label(t, tf("Độ sáng · {}%", &[&cfg.brightness])))
-                .child(self.steps(t, "br", 10, b, |c, v| c.brightness = v * 10, cx));
+            main = main.child(label(t, tf("Độ sáng · {}%", &[&cfg.brightness]))).child(self.steps(t, "br", 10, b, |c, v| c.brightness = v * 10, cx));
         }
 
         // ---- cot trai: xem truoc + thiet bi
         let mut prev = panel(t).w(px(340.)).p(px(16.)).flex().flex_col().gap(px(10.)).child(label(t, tr("Xem trước")));
         // chi hien cong ARGB ma main bao la co (D_LED1/D_LED4 khong co tren main nay)
-        for (id, name, _, _) in crate::fusion2::ARGB_HEADERS
-            .into_iter()
-            .filter(|h| st.board_headers.is_empty() || st.board_headers.iter().any(|x| x == h.0))
-        {
+        for (id, name, _, _) in crate::fusion2::ARGB_HEADERS.into_iter().filter(|h| st.board_headers.is_empty() || st.board_headers.iter().any(|x| x == h.0)) {
             let on = cfg.direct.headers.get(id).map(|h| h.z.on).unwrap_or(true);
             prev = prev.child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(4.))
-                    .child(
-                        div()
-                            .flex()
-                            .justify_between()
-                            .text_size(px(12.))
-                            .child(name)
-                            .when(mode == "direct", |d| {
-                                d.child(self.toggle(t, id, on, move |c| {
-                                    if let Some(h) = c.direct.headers.get_mut(id) {
-                                        h.z.on = !h.z.on;
-                                    }
-                                }, cx))
-                            }),
-                    )
+                    .child(div().flex().justify_between().text_size(px(12.)).child(name).when(mode == "direct", |d| {
+                        d.child(self.toggle(
+                            t,
+                            id,
+                            on,
+                            move |c| {
+                                if let Some(h) = c.direct.headers.get_mut(id) {
+                                    h.z.on = !h.z.on;
+                                }
+                            },
+                            cx,
+                        ))
+                    }))
                     .child(Self::led_bar(&self.preview(cfg, id, 30), 10.)),
             );
         }
@@ -362,88 +353,85 @@ impl RgbApp {
                     .child(self.toggle(t, "led-gpu", cfg.gpu.on, |c| c.gpu.on = !c.gpu.on, cx)),
             )
             .child(
-                bay_glow(t, Some(linear_gradient(0., linear_color_stop(col_a(self.preview(cfg, "gpu", 1)[0], 0x60), 0.), linear_color_stop(c(0x00000000), 0.8))))
-                    .h(px(176.))
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(10.))
-                            .left(px(10.))
-                            .right(px(10.))
-                            .bottom(px(10.))
-                            .child(img(self.card_img.clone()).size_full().object_fit(ObjectFit::Contain)),
-                    ),
+                bay_glow(
+                    t,
+                    Some(linear_gradient(0., linear_color_stop(col_a(self.preview(cfg, "gpu", 1)[0], 0x60), 0.), linear_color_stop(c(0x00000000), 0.8))),
+                )
+                .h(px(176.))
+                .child(
+                    div()
+                        .absolute()
+                        .top(px(10.))
+                        .left(px(10.))
+                        .right(px(10.))
+                        .bottom(px(10.))
+                        .child(img(self.card_img.clone()).size_full().object_fit(ObjectFit::Contain)),
+                ),
             )
             .child(div().flex_1())
-            .child(
-                div()
-                    .text_size(px(11.))
-                    .text_color(t.muted)
-                    .child(if st.fps > 0.0 { tf("{} khung/giây · {}", &[&format!("{:.0}", st.fps), &tr(&st.board)]) } else { tr(&st.board).to_string() }),
-            )
+            .child(div().text_size(px(11.)).text_color(t.muted).child(if st.fps > 0.0 {
+                tf("{} khung/giây · {}", &[&format!("{:.0}", st.fps), &tr(&st.board)])
+            } else {
+                tr(&st.board).to_string()
+            }))
             .when(!st.board_err.is_empty(), |d| d.child(div().text_size(px(11.)).text_color(t.bad).child(st.board_err.clone())));
 
         let can_save = mode == "effect" && cfg.effect.kind != "wave" && !cfg.board_custom();
-        div()
-            .size_full()
-            .flex()
-            .gap(px(14.))
-            .child(prev)
-            .child(
-                panel_hot(t)
-                    .flex_1()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .id("ledmain")
-                            .flex_1()
-                            .min_h_0()
-                            .overflow_y_scroll()
-                            .p(px(22.))
-                            .flex()
-                            .flex_col()
-                            .gap(px(18.))
-                            .child(self.led_tabs(t, cx))
-                            .child(if self.led_zones { self.zones_view(t, cfg, &st, cx).into_any_element() } else { main.into_any_element() }),
-                    )
-                    .child(
-                        div()
-                            .border_t_1()
-                            .border_color(t.line)
-                            .px(px(22.))
-                            .py(px(14.))
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .child(div().text_size(px(12.)).text_color(t.muted).child(if can_save {
-                                tr("Lưu vào chip để giữ đèn khi tắt app / khởi động lại.")
-                            } else {
-                                tr("Chỉ lưu được hiệu ứng chip (trừ Sóng, và khi không chỉnh riêng cổng nào).")
-                            }))
-                            .child(
-                                div()
-                                    .id("save")
-                                    .px(px(16.))
-                                    .py(px(9.))
-                                    .rounded(px(2.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_size(px(13.))
-                                    .when(can_save, |d| d.cursor_pointer().bg(t.accent).text_color(t.seg_on_text).font_family(DISPLAY))
-                                    .when(!can_save, |d| d.bg(t.seg_bg).text_color(t.muted))
-                                    .child(tr("Lưu vào bo mạch"))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        if can_save {
-                                            let msg = match this.eng.save_to_board() {
-                                                Ok(()) => tr("Đã lưu hiệu ứng vào bo mạch.").to_string(),
-                                                Err(e) => tr(&e).to_string(),
-                                            };
-                                            this.toast = Some((msg, Instant::now()));
-                                            cx.notify();
-                                        }
-                                    })),
-                            ),
-                    ),
-            )
+        div().size_full().flex().gap(px(14.)).child(prev).child(
+            panel_hot(t)
+                .flex_1()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .id("ledmain")
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .p(px(22.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(18.))
+                        .child(self.led_tabs(t, cx))
+                        .child(if self.led_zones { self.zones_view(t, cfg, &st, cx).into_any_element() } else { main.into_any_element() }),
+                )
+                .child(
+                    div()
+                        .border_t_1()
+                        .border_color(t.line)
+                        .px(px(22.))
+                        .py(px(14.))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(div().text_size(px(12.)).text_color(t.muted).child(if can_save {
+                            tr("Lưu vào chip để giữ đèn khi tắt app / khởi động lại.")
+                        } else {
+                            tr("Chỉ lưu được hiệu ứng chip (trừ Sóng, và khi không chỉnh riêng cổng nào).")
+                        }))
+                        .child(
+                            div()
+                                .id("save")
+                                .px(px(16.))
+                                .py(px(9.))
+                                .rounded(px(2.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_size(px(13.))
+                                .when(can_save, |d| d.cursor_pointer().bg(t.accent).text_color(t.seg_on_text).font_family(DISPLAY))
+                                .when(!can_save, |d| d.bg(t.seg_bg).text_color(t.muted))
+                                .child(tr("Lưu vào bo mạch"))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if can_save {
+                                        let msg = match this.eng.save_to_board() {
+                                            Ok(()) => tr("Đã lưu hiệu ứng vào bo mạch.").to_string(),
+                                            Err(e) => tr(&e).to_string(),
+                                        };
+                                        this.toast = Some((msg, Instant::now()));
+                                        cx.notify();
+                                    }
+                                })),
+                        ),
+                ),
+        )
     }
 }

@@ -18,10 +18,7 @@ mod sys;
 mod ui;
 
 use engine::Engine;
-use gpui::{
-    App, AppContext, AsyncApp, Bounds, QuitMode, TaskExt, TitlebarOptions, WindowBackgroundAppearance,
-    WindowBounds, WindowOptions, px, size,
-};
+use gpui::{App, AppContext, AsyncApp, Bounds, QuitMode, TaskExt, TitlebarOptions, WindowBackgroundAppearance, WindowBounds, WindowOptions, px, size};
 use gpui_platform::application;
 use std::io::Read;
 use std::sync::Arc;
@@ -126,13 +123,8 @@ fn main() {
         let item_open = MenuItem::new(i18n::tr("Mở RGBsync"), true, None);
         let item_quit = MenuItem::new(i18n::tr("Thoát"), true, None);
         let _ = menu.append_items(&[&item_open, &PredefinedMenuItem::separator(), &item_quit]);
-        let tray = TrayIconBuilder::new()
-            .with_tooltip("RGBsync")
-            .with_icon(tray_icon_rgba())
-            .with_menu(Box::new(menu))
-            .with_menu_on_left_click(false)
-            .build()
-            .ok();
+        let tray =
+            TrayIconBuilder::new().with_tooltip("RGBsync").with_icon(tray_icon_rgba()).with_menu(Box::new(menu)).with_menu_on_left_click(false).build().ok();
         let (open_id, quit_id) = (item_open.id().clone(), item_quit.id().clone());
 
         if !tray_only {

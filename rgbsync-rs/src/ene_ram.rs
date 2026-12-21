@@ -23,8 +23,7 @@ pub const MODE_BREATHING: u8 = 2;
 pub const MODE_FLASHING: u8 = 3;
 pub const MODE_SPECTRUM: u8 = 4;
 
-const RAM_ADDRESSES: [u8; 16] =
-    [0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x4F, 0x66, 0x67, 0x39, 0x3A, 0x3B, 0x3C, 0x3D];
+const RAM_ADDRESSES: [u8; 16] = [0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x4F, 0x66, 0x67, 0x39, 0x3A, 0x3B, 0x3C, 0x3D];
 
 /// ten chip -> (thanh ghi direct, thanh ghi effect, o dem LED)
 fn version(name: &str) -> Option<(u16, u16, u16)> {
@@ -33,8 +32,7 @@ fn version(name: &str) -> Option<(u16, u16, u16)> {
     let (r, c) = match name {
         "LED-0116" | "DIMM_LED-0102" | "DIMM_LED-0103" | "AUMA0-E8K4-0101" => (V1, 2),
         "AUDA0-E6K5-0101" | "AUMA0-E6K5-0104" | "AUMA0-E6K5-0105" | "AUMA0-E6K5-0106" => (V2, 2),
-        "AUMA0-E6K5-0008" | "AUMA0-E6K5-0107" | "AUMA0-E6K5-1107" | "AUMA0-E6K5-1110" | "AUMA0-E6K5-1111"
-        | "AUMA0-E6K5-1113" | "AUMA0-E6K5-1114" => (V2, 3),
+        "AUMA0-E6K5-0008" | "AUMA0-E6K5-0107" | "AUMA0-E6K5-1107" | "AUMA0-E6K5-1110" | "AUMA0-E6K5-1111" | "AUMA0-E6K5-1113" | "AUMA0-E6K5-1114" => (V2, 3),
         _ => return None,
     };
     Some((r.0, r.1, c))
@@ -136,14 +134,7 @@ impl EneRam {
             if cnt == 0 || cnt > 16 {
                 continue;
             }
-            s.devices.push(EneDevice {
-                addr: a,
-                name,
-                led_count: cnt,
-                effect_reg: e,
-                direct: None,
-                last: None,
-            });
+            s.devices.push(EneDevice { addr: a, name, led_count: cnt, effect_reg: e, direct: None, last: None });
         }
         if s.devices.is_empty() {
             bail!("{}", crate::i18n::tr("Không thấy RAM ENE trên SMBus"));

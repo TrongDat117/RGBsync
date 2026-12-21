@@ -57,9 +57,7 @@ impl PawnIo {
         let cname = CString::new(name)?;
         let mut out = vec![0u64; out_len];
         let mut ret = 0usize;
-        let hr = unsafe {
-            (self.exec)(self.h, cname.as_ptr(), input.as_ptr(), input.len(), out.as_mut_ptr(), out_len, &mut ret)
-        };
+        let hr = unsafe { (self.exec)(self.h, cname.as_ptr(), input.as_ptr(), input.len(), out.as_mut_ptr(), out_len, &mut ret) };
         if hr < 0 {
             bail!("{}", crate::i18n::tf("{} lỗi 0x{}", &[&name, &format!("{:08X}", hr as u32)]));
         }
@@ -128,8 +126,8 @@ impl SmbusMutex {
     }
 
     pub(crate) fn named(name: windows::core::PCWSTR) -> Option<Self> {
-        use windows::Win32::System::Threading::{CreateMutexW, WaitForSingleObject};
         use windows::Win32::Foundation::{CloseHandle, WAIT_ABANDONED, WAIT_OBJECT_0};
+        use windows::Win32::System::Threading::{CreateMutexW, WaitForSingleObject};
         unsafe {
             let h = CreateMutexW(None, false, name).ok()?;
             let r = WaitForSingleObject(h, 1000);

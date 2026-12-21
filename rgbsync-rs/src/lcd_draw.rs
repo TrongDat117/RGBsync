@@ -46,14 +46,8 @@ pub struct Palette {
 }
 
 /// (khoa, ten hien thi)
-pub const PALETTES: [(&str, &str); 6] = [
-    ("aorus", "AORUS cam"),
-    ("ice", "Băng"),
-    ("crimson", "Đỏ thẫm"),
-    ("toxic", "Xanh độc"),
-    ("violet", "Tím"),
-    ("mono", "Đen trắng"),
-];
+pub const PALETTES: [(&str, &str); 6] =
+    [("aorus", "AORUS cam"), ("ice", "Băng"), ("crimson", "Đỏ thẫm"), ("toxic", "Xanh độc"), ("violet", "Tím"), ("mono", "Đen trắng")];
 
 pub fn palette(name: &str) -> Palette {
     let p = |a, c, w, h, t, m, tr, bg, pn, s| Palette {
@@ -499,14 +493,7 @@ pub fn styles(kind: &str) -> &'static [(&'static str, &'static str)] {
             ("fire", "Lửa"),
             ("plasma", "Plasma"),
         ],
-        "deco" => &[
-            ("corners", "Góc HUD"),
-            ("grid", "Lưới kỹ thuật"),
-            ("hex", "Tổ ong"),
-            ("scan", "Vạch quét"),
-            ("spin", "Vòng xoay"),
-            ("line", "Đường kẻ"),
-        ],
+        "deco" => &[("corners", "Góc HUD"), ("grid", "Lưới kỹ thuật"), ("hex", "Tổ ong"), ("scan", "Vạch quét"), ("spin", "Vòng xoay"), ("line", "Đường kẻ")],
         _ => &[],
     }
 }
@@ -590,11 +577,7 @@ pub fn draw_widget(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, media: Op
         "clock" => clock(cv, p, w, d, st, x, y, ww, hh),
         "date" => {
             let (_, _, _, day, mon, wd) = d.time;
-            let names = if crate::i18n::is_en() {
-                ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
-            } else {
-                ["CN", "T2", "T3", "T4", "T5", "T6", "T7"]
-            };
+            let names = if crate::i18n::is_en() { ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] } else { ["CN", "T2", "T3", "T4", "T5", "T6", "T7"] };
             let s = format!("{}  {day:02}/{mon:02}", names[wd as usize % 7]);
             let (yy, hk) = kbox(y, hh, nk(w));
             cv.text_fit(&s, x, yy, ww, hk, ncol(w, wcolor(w, p.muted)), false, 1);
@@ -722,7 +705,11 @@ fn bar(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: 
             // mau theo vi tri tren thang do: mat -> am -> nong
             for i in 0..fw {
                 let k = i as f32 / ww.max(1.0);
-                let c = if k < s.warn / s.max { mix(p.cool, p.warm, (k / (s.warn / s.max)).powi(3)) } else { mix(p.warm, p.hot, ((k - s.warn / s.max) / ((s.hot - s.warn) / s.max).max(0.01)).min(1.0)) };
+                let c = if k < s.warn / s.max {
+                    mix(p.cool, p.warm, (k / (s.warn / s.max)).powi(3))
+                } else {
+                    mix(p.warm, p.hot, ((k - s.warn / s.max) / ((s.hot - s.warn) / s.max).max(0.01)).min(1.0))
+                };
                 cv.rect(w.x + i, by, 1, bh, c, 1.0);
             }
         } else {
@@ -855,7 +842,15 @@ fn clock(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y
                 let a = i as f32 / 60.0 * 2.0 * PI - PI / 2.0;
                 let big = i % 5 == 0;
                 let (r0, r1) = (r * if big { 0.8 } else { 0.88 }, r * 0.93);
-                cv.line(cx + a.cos() * r0, cy + a.sin() * r0, cx + a.cos() * r1, cy + a.sin() * r1, if big { 2.2 } else { 1.0 }, if big { col } else { p.muted }, if big { 1.0 } else { 0.7 });
+                cv.line(
+                    cx + a.cos() * r0,
+                    cy + a.sin() * r0,
+                    cx + a.cos() * r1,
+                    cy + a.sin() * r1,
+                    if big { 2.2 } else { 1.0 },
+                    if big { col } else { p.muted },
+                    if big { 1.0 } else { 0.7 },
+                );
             }
             let hand = |cv: &mut Canvas, frac: f32, len: f32, th: f32, c: C3| {
                 let a = frac * 2.0 * PI - PI / 2.0;
@@ -908,9 +903,7 @@ fn fx(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str) {
                     let mut acc = [0f32; 3];
                     for k in 0..3 {
                         let kf = k as f32;
-                        let yc = 0.30 + kf * 0.17
-                            + (fx * 0.012 + t * (0.35 + kf * 0.1) + kf * 2.0).sin() * 0.09
-                            + (fx * 0.031 - t * 0.6 + kf).sin() * 0.035;
+                        let yc = 0.30 + kf * 0.17 + (fx * 0.012 + t * (0.35 + kf * 0.1) + kf * 2.0).sin() * 0.09 + (fx * 0.031 - t * 0.6 + kf).sin() * 0.035;
                         let wd = 0.06 + 0.03 * (fx * 0.02 + t * 0.5 + kf).sin().abs();
                         // toa sang phia tren dai (rem cuc quang)
                         let dy = ry - yc;
@@ -1067,7 +1060,13 @@ fn fx(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str) {
                     continue;
                 }
                 let k = (1.0 - z).clamp(0.0, 1.0);
-                let tint = if i % 11 == 0 { p.accent } else if i % 7 == 0 { p.cool } else { c };
+                let tint = if i % 11 == 0 {
+                    p.accent
+                } else if i % 7 == 0 {
+                    p.cool
+                } else {
+                    c
+                };
                 // vet keo: vi tri cach day 1 chut thoi gian
                 let zp = (z + 0.03 * (0.5 + k)).max(0.03);
                 let (px0, py0) = (cx + ux / zp * ext * 0.35, cy + uy / zp * ext * 0.35);
@@ -1110,10 +1109,8 @@ fn fx(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str) {
             for y in y0..y1 {
                 for x in x0..x1 {
                     let (fx, fy) = (x as f32 / 40.0, y as f32 / 40.0);
-                    let v = (fx + t).sin()
-                        + (fy * 1.3 - t * 0.7).sin()
-                        + ((fx + fy) * 0.7 + t * 0.5).sin()
-                        + ((fx * fx + fy * fy).sqrt() * 1.4 - t * 1.2).sin();
+                    let v =
+                        (fx + t).sin() + (fy * 1.3 - t * 0.7).sin() + ((fx + fy) * 0.7 + t * 0.5).sin() + ((fx * fx + fy * fy).sqrt() * 1.4 - t * 1.2).sin();
                     let k = (v / 4.0 + 1.0) / 2.0; // 0..1
                     let col = if k < 0.5 { mix(c, b, k * 2.0) } else { mix(b, a, (k - 0.5) * 2.0) };
                     cv.put(x, y, mix(c, col, 0.85));
@@ -1227,11 +1224,7 @@ pub fn preset(name: &str) -> Vec<Widget> {
             }
             v
         }
-        "graphs" => vec![
-            wd("panel", 0, 0, 320, 240, ""),
-            wd("graph", 12, 8, 296, 108, "cpu_t"),
-            wd("graph", 12, 124, 296, 108, "gpu_t"),
-        ],
+        "graphs" => vec![wd("panel", 0, 0, 320, 240, ""), wd("graph", 12, 8, 296, 108, "cpu_t"), wd("graph", 12, 124, 296, 108, "gpu_t")],
         "aurora" => vec![
             full("aurora"),
             ws(wd("clock", 8, 8, 304, 104, ""), "hms"),
@@ -1479,7 +1472,15 @@ fn gauge2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, 
                 let a = a0 + sweep * i as f32 / 50.0;
                 let major = i % 10 == 0;
                 let (r0, r1) = (r * if major { 0.72 } else { 0.78 }, r * 0.82);
-                cv.line(cx + a.cos() * r0, cy + a.sin() * r0, cx + a.cos() * r1, cy + a.sin() * r1, if major { 2.0 } else { 1.0 }, if major { p.text } else { p.muted }, 0.9);
+                cv.line(
+                    cx + a.cos() * r0,
+                    cy + a.sin() * r0,
+                    cx + a.cos() * r1,
+                    cy + a.sin() * r1,
+                    if major { 2.0 } else { 1.0 },
+                    if major { p.text } else { p.muted },
+                    0.9,
+                );
                 if major {
                     let lv = s.max * i as f32 / 50.0;
                     let t = if s.dec > 0 { format!("{lv:.0}") } else { format!("{}", lv as i32) };
@@ -1491,7 +1492,15 @@ fn gauge2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, 
             }
             // kim
             let an = a0 + sweep * f;
-            cv.line(cx - an.cos() * r * 0.14, cy - an.sin() * r * 0.14, cx + an.cos() * r * 0.8, cy + an.sin() * r * 0.8, (r * 0.04).max(2.0), wcolor(w, p.accent), 1.0);
+            cv.line(
+                cx - an.cos() * r * 0.14,
+                cy - an.sin() * r * 0.14,
+                cx + an.cos() * r * 0.8,
+                cy + an.sin() * r * 0.8,
+                (r * 0.04).max(2.0),
+                wcolor(w, p.accent),
+                1.0,
+            );
             cv.circle(cx, cy, (r * 0.09).max(3.0), p.seam, 1.0);
             cv.circle(cx, cy, (r * 0.05).max(2.0), wcolor(w, p.accent), 1.0);
             let ns = r * 0.4 * nk(w);

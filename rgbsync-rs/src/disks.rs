@@ -2,9 +2,7 @@
 //! Doc thang qua DeviceIoControl (IOCTL_STORAGE_QUERY_PROPERTY), khong goi PowerShell/WMI.
 
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
-use windows::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
-};
+use windows::Win32::Storage::FileSystem::{CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
 use windows::Win32::System::IO::DeviceIoControl;
 use windows::core::PCWSTR;
 
@@ -53,35 +51,14 @@ impl Drop for H {
 
 fn open(path: &str, access: u32) -> Option<H> {
     let w: Vec<u16> = path.encode_utf16().chain(Some(0)).collect();
-    unsafe {
-        CreateFileW(
-            PCWSTR(w.as_ptr()),
-            access,
-            FILE_SHARE_READ | FILE_SHARE_WRITE,
-            None,
-            OPEN_EXISTING,
-            FILE_FLAGS_AND_ATTRIBUTES(0),
-            None,
-        )
-        .ok()
-        .map(H)
-    }
+    unsafe { CreateFileW(PCWSTR(w.as_ptr()), access, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES(0), None).ok().map(H) }
 }
 
 fn ioctl(h: &H, code: u32, inp: &[u8], out: &mut [u8]) -> Option<usize> {
     let mut n = 0u32;
     unsafe {
-        DeviceIoControl(
-            h.0,
-            code,
-            Some(inp.as_ptr() as *const _),
-            inp.len() as u32,
-            Some(out.as_mut_ptr() as *mut _),
-            out.len() as u32,
-            Some(&mut n),
-            None,
-        )
-        .ok()?;
+        DeviceIoControl(h.0, code, Some(inp.as_ptr() as *const _), inp.len() as u32, Some(out.as_mut_ptr() as *mut _), out.len() as u32, Some(&mut n), None)
+            .ok()?;
     }
     Some(n as usize)
 }
@@ -129,16 +106,18 @@ fn read_disk(i: u32) -> Option<Disk> {
     // nhiet do (chung cho NVMe va da so o SATA)
     let mut t = vec![0u8; 256];
     if let Some(n) = ioctl(&h, IOCTL_STORAGE_QUERY_PROPERTY, &query(PROP_DEVICE_TEMPERATURE), &mut t)
-        && n >= 28 && u16le(&t, 12) > 0 {
-            let v = i16::from_le_bytes([t[26], t[27]]);
-            if (1..150).contains(&v) {
-                d.temp = Some(v as f32);
-            }
-            let w = i16::from_le_bytes([t[10], t[11]]);
-            if (30..150).contains(&w) {
-                d.warn_temp = Some(w as f32);
-            }
+        && n >= 28
+        && u16le(&t, 12) > 0
+    {
+        let v = i16::from_le_bytes([t[26], t[27]]);
+        if (1..150).contains(&v) {
+            d.temp = Some(v as f32);
         }
+        let w = i16::from_le_bytes([t[10], t[11]]);
+        if (30..150).contains(&w) {
+            d.warn_temp = Some(w as f32);
+        }
+    }
 
     // NVMe SMART / Health log (log page 0x02)
     if d.nvme {

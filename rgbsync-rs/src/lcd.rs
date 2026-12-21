@@ -164,7 +164,13 @@ fn decode(path: &str) -> Result<Vec<(image::RgbImage, u32)>> {
     if lower.ends_with(".webp") {
         let dec = image::codecs::webp::WebPDecoder::new(file()?)?;
         if dec.has_animation() {
-            return Ok(dec.into_frames().take(MAX_FRAMES).filter_map(|f| f.ok()).map(|f| (delay(f.delay()), f.into_buffer())).map(|(d, b)| (fit(b), d)).collect());
+            return Ok(dec
+                .into_frames()
+                .take(MAX_FRAMES)
+                .filter_map(|f| f.ok())
+                .map(|f| (delay(f.delay()), f.into_buffer()))
+                .map(|(d, b)| (fit(b), d))
+                .collect());
         }
     }
     let img = image::ImageReader::open(path)?.with_guessed_format()?.decode()?;
@@ -231,11 +237,7 @@ pub fn compose(cfg: &crate::config::LcdCfg, d: &crate::lcd_draw::Data, ms: u64) 
     let mut m = media().lock();
     m.load(&cfg.media);
     // giai ma truoc cac khung cho tung widget media
-    let frames: Vec<Option<Vec<u8>>> = cfg
-        .widgets
-        .iter()
-        .map(|w| if w.kind == "media" { m.frame(ms, w.w, w.h).map(|f| f.to_vec()) } else { None })
-        .collect();
+    let frames: Vec<Option<Vec<u8>>> = cfg.widgets.iter().map(|w| if w.kind == "media" { m.frame(ms, w.w, w.h).map(|f| f.to_vec()) } else { None }).collect();
     drop(m);
     let mut d = d.clone();
     d.t = ms as f32 / 1000.0;
@@ -381,7 +383,16 @@ pub fn dev_png(a: &[String]) {
     let name = a.first().cloned().unwrap_or_default();
     let out = a.get(1).cloned().unwrap_or_else(|| "lcd.png".into());
     let opt = |k: &str| a.iter().position(|x| x == k).and_then(|i| a.get(i + 1)).cloned();
-    let w = |kind: &str, x, y, ww, hh, src: &str, st: &str| Widget { kind: kind.into(), x, y, w: ww, h: hh, src: src.into(), style: st.into(), ..Default::default() };
+    let w = |kind: &str, x, y, ww, hh, src: &str, st: &str| Widget {
+        kind: kind.into(),
+        x,
+        y,
+        w: ww,
+        h: hh,
+        src: src.into(),
+        style: st.into(),
+        ..Default::default()
+    };
     let widgets = match name.as_str() {
         "qa:gauge" => vec![
             w("gauge", 6, 4, 150, 112, "cpu_t", "arc"),
@@ -395,11 +406,9 @@ pub fn dev_png(a: &[String]) {
             w("bar", 12, 138, 220, 44, "ram_l", "solid"),
             w("bar", 248, 10, 60, 220, "gpu_t", "vert"),
         ],
-        "qa:graph" => vec![
-            w("graph", 10, 6, 300, 72, "cpu_t", "area"),
-            w("graph", 10, 84, 300, 72, "gpu_l", "line"),
-            w("graph", 10, 162, 300, 72, "cpu_l", "cols"),
-        ],
+        "qa:graph" => {
+            vec![w("graph", 10, 6, 300, 72, "cpu_t", "area"), w("graph", 10, 84, 300, 72, "gpu_l", "line"), w("graph", 10, 162, 300, 72, "cpu_l", "cols")]
+        }
         "qa:clock" => vec![
             w("clock", 8, 8, 150, 50, "", "hm"),
             w("clock", 8, 66, 150, 50, "", "hms"),
@@ -413,11 +422,9 @@ pub fn dev_png(a: &[String]) {
             w("value", 76, 84, 80, 72, "cpu_t", ""),
             w("value", 170, 84, 80, 72, "gpu_t", ""),
         ],
-        n if n.starts_with("qa:deco:") => vec![
-            w("deco", 0, 0, 320, 240, "", &n[8..]),
-            w("deco", 60, 20, 200, 200, "", "spin"),
-            w("deco", 20, 200, 280, 10, "", "line"),
-        ],
+        n if n.starts_with("qa:deco:") => {
+            vec![w("deco", 0, 0, 320, 240, "", &n[8..]), w("deco", 60, 20, 200, 200, "", "spin"), w("deco", 20, 200, 280, 10, "", "line")]
+        }
         n => crate::lcd_draw::preset(n),
     };
     let mut cfg = crate::config::LcdCfg { widgets, ..Default::default() };
@@ -518,14 +525,18 @@ pub fn test_pattern() -> Vec<u8> {
 // --------------------------------------------------------- lich tat man --
 /// May dang khoa: man hinh dang nhap (Winlogon) dang la ban lam viec nhan phim
 pub fn session_locked() -> bool {
-    use windows::Win32::System::StationsAndDesktops::{CloseDesktop, DESKTOP_ACCESS_FLAGS, DESKTOP_CONTROL_FLAGS, GetUserObjectInformationW, OpenInputDesktop, UOI_NAME};
+    use windows::Win32::System::StationsAndDesktops::{
+        CloseDesktop, DESKTOP_ACCESS_FLAGS, DESKTOP_CONTROL_FLAGS, GetUserObjectInformationW, OpenInputDesktop, UOI_NAME,
+    };
     unsafe {
         let Ok(h) = OpenInputDesktop(DESKTOP_CONTROL_FLAGS(0), false, DESKTOP_ACCESS_FLAGS(0x0100)) else {
             return true;
         };
         let mut buf = [0u16; 64];
         let mut n = 0u32;
-        let ok = GetUserObjectInformationW(windows::Win32::Foundation::HANDLE(h.0), UOI_NAME, Some(buf.as_mut_ptr().cast()), (buf.len() * 2) as u32, Some(&mut n)).is_ok();
+        let ok =
+            GetUserObjectInformationW(windows::Win32::Foundation::HANDLE(h.0), UOI_NAME, Some(buf.as_mut_ptr().cast()), (buf.len() * 2) as u32, Some(&mut n))
+                .is_ok();
         let _ = CloseDesktop(h);
         ok && !String::from_utf16_lossy(&buf[..(n as usize / 2).saturating_sub(1)]).eq_ignore_ascii_case("Default")
     }

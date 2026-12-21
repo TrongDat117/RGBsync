@@ -139,7 +139,12 @@ rgbsync-rs/
   src/disks.rs        ổ đĩa: nhiệt, SMART NVMe, phân vùng
   src/lcd.rs          màn hình tản: giao thức USB, giải mã ảnh / GIF, luồng gửi, xoay vòng, lịch tắt
   src/lcd_draw.rs     vẽ khung 320×240: thành phần, kiểu, bộ màu, màn dựng sẵn
-  src/ui.rs           toàn bộ giao diện GPUI (4 trang, theme, khung mecha)
+  src/ui.rs           khung GPUI: theme, tấm giáp mecha, trạng thái app, thanh trên, render
+  src/ui/widgets.rs   khối dùng chung: tấm, dòng cảm biến, biểu đồ, ảnh RAM, bộ chọn
+  src/ui/home.rs      trang chủ: điều khiển nhanh, ảnh main / card / RAM theo màu thật
+  src/ui/led.rs       trang Đèn LED: hiệu ứng chip, hoạt ảnh, theo nhiệt, từng vùng
+  src/ui/sensors_page.rs  trang Cảm biến: CPU, GPU, RAM, ổ đĩa, quạt, mạng
+  src/ui/settings.rs  trang Cài đặt
   src/ui/lcd_page.rs  trình sửa màn hình tản
   src/ui/lcd_text.rs  ô gõ chữ (bộ gõ Windows)
   src/ui/help.rs      trợ giúp F1 (mục theo từng trang, phím tắt, sự cố thường gặp)

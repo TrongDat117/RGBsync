@@ -38,16 +38,7 @@ pub(super) fn icon(name: &str, size: f32, color: Hsla) -> Svg {
 }
 
 pub(super) fn icon_btn(t: &Theme, id: &'static str, ic: &str) -> Stateful<Div> {
-    div()
-        .id(id)
-        .size(px(32.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(2.))
-        .cursor_pointer()
-        .hover(|s| s.bg(t.panel2))
-        .child(icon(ic, 16., t.text2))
+    div().id(id).size(px(32.)).flex().items_center().justify_center().rounded(px(2.)).cursor_pointer().hover(|s| s.bg(t.panel2)).child(icon(ic, 16., t.text2))
 }
 
 /// Dong cam bien: icon, ten + phu, so lon co don vi nho, thanh do mong.
@@ -67,16 +58,7 @@ pub(super) fn sensor_row(t: &Theme, ic: &str, name: &str, sub: String, v: Option
                 .flex()
                 .items_center()
                 .gap(px(12.))
-                .child(
-                    div()
-                        .size(px(34.))
-                        .rounded(px(2.))
-                        .bg(t.seg_bg)
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(icon(ic, 17., t.text2)),
-                )
+                .child(div().size(px(34.)).rounded(px(2.)).bg(t.seg_bg).flex().items_center().justify_center().child(icon(ic, 17., t.text2)))
                 .child(
                     div()
                         .flex_1()
@@ -208,13 +190,7 @@ pub(super) fn ram_stack(photo: &Arc<Image>, colors: &[Rgb]) -> Div {
     for k in 0..4 {
         let back = 3 - k; // ve thanh sau truoc
         let shade = [0u8, 0x38, 0x60, 0x80][back];
-        d = d.child(
-            div()
-                .absolute()
-                .left(px(back as f32 * dx))
-                .top(px((3 - back) as f32 * dy))
-                .child(ram_stick(photo.clone(), colors, w, shade)),
-        );
+        d = d.child(div().absolute().left(px(back as f32 * dx)).top(px((3 - back) as f32 * dy)).child(ram_stick(photo.clone(), colors, w, shade)));
     }
     d
 }
@@ -268,17 +244,7 @@ pub(super) fn line_chart(t: &Theme, series: Vec<(Hsla, Vec<f32>)>, lo: f32, hi: 
     let mut d = div().relative().w_full().h(px(h));
     for v in &steps {
         let y = h * (1.0 - (v - lo) / (hi - lo));
-        d = d.child(
-            div()
-                .absolute()
-                .left_0()
-                .top(px(y - 7.))
-                .w(px(LEFT - 6.))
-                .text_right()
-                .text_size(px(10.5))
-                .text_color(t.muted)
-                .child(format!("{v:.0}")),
-        );
+        d = d.child(div().absolute().left_0().top(px(y - 7.)).w(px(LEFT - 6.)).text_right().text_size(px(10.5)).text_color(t.muted).child(format!("{v:.0}")));
     }
     d.child(
         canvas(
@@ -324,10 +290,9 @@ pub(super) fn line_chart(t: &Theme, series: Vec<(Hsla, Vec<f32>)>, lo: f32, hi: 
                         }
                         any = true;
                     }
-                    if any
-                        && let Ok(p) = p.build() {
-                            win.paint_path(p, *cc);
-                        }
+                    if any && let Ok(p) = p.build() {
+                        win.paint_path(p, *cc);
+                    }
                 }
             },
         )
@@ -368,47 +333,33 @@ impl RgbApp {
         on: impl Fn(&mut Config, T) + Clone + 'static,
         cx: &mut Context<Self>,
     ) -> Div {
-        div()
-            .flex()
-            .p(px(3.))
-            .gap(px(2.))
-            .rounded(px(2.))
-            .bg(t.seg_bg)
-            .children(items.iter().enumerate().map(|(i, (v, name))| {
-                let sel = *v == cur;
-                let v = v.clone();
-                let on = on.clone();
-                div()
-                    .id((id, i))
-                    .flex_1()
-                    .px(px(12.))
-                    .py(px(7.))
-                    .rounded(px(2.))
-                    .text_size(px(12.5))
-                    .text_center()
-                    .cursor_pointer()
-                    .when(sel, |d| d.bg(t.seg_on).text_color(t.seg_on_text).font_weight(FontWeight::SEMIBOLD))
-                    .when(!sel, |d| d.text_color(t.text2).hover(|s| s.bg(t.panel2)))
-                    .child(*name)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let v = v.clone();
-                        let on = on.clone();
-                        this.set(move |c| on(c, v));
-                        cx.notify();
-                    }))
-            }))
+        div().flex().p(px(3.)).gap(px(2.)).rounded(px(2.)).bg(t.seg_bg).children(items.iter().enumerate().map(|(i, (v, name))| {
+            let sel = *v == cur;
+            let v = v.clone();
+            let on = on.clone();
+            div()
+                .id((id, i))
+                .flex_1()
+                .px(px(12.))
+                .py(px(7.))
+                .rounded(px(2.))
+                .text_size(px(12.5))
+                .text_center()
+                .cursor_pointer()
+                .when(sel, |d| d.bg(t.seg_on).text_color(t.seg_on_text).font_weight(FontWeight::SEMIBOLD))
+                .when(!sel, |d| d.text_color(t.text2).hover(|s| s.bg(t.panel2)))
+                .child(*name)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let v = v.clone();
+                    let on = on.clone();
+                    this.set(move |c| on(c, v));
+                    cx.notify();
+                }))
+        }))
     }
 
     /// thanh 10 nac (toc do / do sang)
-    pub(super) fn steps(
-        &self,
-        t: &Theme,
-        id: &'static str,
-        n: i32,
-        cur: i32,
-        on: impl Fn(&mut Config, i32) + Clone + 'static,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    pub(super) fn steps(&self, t: &Theme, id: &'static str, n: i32, cur: i32, on: impl Fn(&mut Config, i32) + Clone + 'static, cx: &mut Context<Self>) -> Div {
         // vung bam cao 24px, vach hien thi chi 8px (khong to dam ca khoi)
         div().flex().gap(px(3.)).children((1..=n).map(|i| {
             let on = on.clone();
@@ -420,14 +371,7 @@ impl RgbApp {
                 .flex()
                 .items_center()
                 .cursor_pointer()
-                .child(
-                    div()
-                        .w_full()
-                        .h(px(8.))
-                        .rounded(px(4.))
-                        .bg(if filled { t.accent } else { t.seg_bg })
-                        .when(!filled, |d| d.hover(|s| s.bg(t.line))),
-                )
+                .child(div().w_full().h(px(8.)).rounded(px(4.)).bg(if filled { t.accent } else { t.seg_bg }).when(!filled, |d| d.hover(|s| s.bg(t.line))))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     let on = on.clone();
                     this.set(move |c| on(c, i));
@@ -436,62 +380,60 @@ impl RgbApp {
         }))
     }
 
-    pub(super) fn swatches(
-        &self,
-        t: &Theme,
-        id: &'static str,
-        cur: &str,
-        on: impl Fn(&mut Config, String) + Clone + 'static,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    pub(super) fn swatches(&self, t: &Theme, id: &'static str, cur: &str, on: impl Fn(&mut Config, String) + Clone + 'static, cx: &mut Context<Self>) -> Div {
         let cur = cur.to_uppercase();
         let open = self.picker == Some(id);
         let custom = !SWATCHES.iter().any(|v| format!("#{v:06X}") == cur);
-        let row = div().flex().flex_wrap().gap(px(6.)).items_center().children(SWATCHES.iter().enumerate().map(|(i, v)| {
-            let hex = format!("#{v:06X}");
-            let sel = hex == cur;
-            let on = on.clone();
-            let h2 = hex.clone();
-            div()
-                .id((id, i))
-                .size(px(24.))
-                .rounded(px(2.))
-                .cursor_pointer()
-                .bg(c((v << 8) | 0xFF))
-                .border_2()
-                .border_color(if sel { t.text } else { t.line })
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let on = on.clone();
-                    let h = h2.clone();
-                    this.set(move |c| on(c, h));
-                    cx.notify();
-                }))
-        }))
-        // o "tu chon": hien mau dang dung neu khong nam trong bang, bam de mo dai mau
-        .child(
-            div()
-                .id((id, 99usize))
-                .ml(px(6.))
-                .h(px(24.))
-                .pl(px(4.))
-                .pr(px(10.))
-                .rounded(px(2.))
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .cursor_pointer()
-                .border_1()
-                .border_color(if open || custom { t.text } else { t.line })
-                .bg(t.seg_bg)
-                .hover(|s| s.bg(t.panel2))
-                .child(div().size(px(16.)).rounded(px(5.)).bg(col(hex2rgb(&cur))))
-                .child(div().text_size(px(12.)).text_color(t.text2).child(cur.clone()))
-                .child(icon(if open { "up" } else { "chev" }, 12., t.muted))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.picker = if this.picker == Some(id) { None } else { Some(id) };
-                    cx.notify();
-                })),
-        );
+        let row = div()
+            .flex()
+            .flex_wrap()
+            .gap(px(6.))
+            .items_center()
+            .children(SWATCHES.iter().enumerate().map(|(i, v)| {
+                let hex = format!("#{v:06X}");
+                let sel = hex == cur;
+                let on = on.clone();
+                let h2 = hex.clone();
+                div()
+                    .id((id, i))
+                    .size(px(24.))
+                    .rounded(px(2.))
+                    .cursor_pointer()
+                    .bg(c((v << 8) | 0xFF))
+                    .border_2()
+                    .border_color(if sel { t.text } else { t.line })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let on = on.clone();
+                        let h = h2.clone();
+                        this.set(move |c| on(c, h));
+                        cx.notify();
+                    }))
+            }))
+            // o "tu chon": hien mau dang dung neu khong nam trong bang, bam de mo dai mau
+            .child(
+                div()
+                    .id((id, 99usize))
+                    .ml(px(6.))
+                    .h(px(24.))
+                    .pl(px(4.))
+                    .pr(px(10.))
+                    .rounded(px(2.))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .cursor_pointer()
+                    .border_1()
+                    .border_color(if open || custom { t.text } else { t.line })
+                    .bg(t.seg_bg)
+                    .hover(|s| s.bg(t.panel2))
+                    .child(div().size(px(16.)).rounded(px(5.)).bg(col(hex2rgb(&cur))))
+                    .child(div().text_size(px(12.)).text_color(t.text2).child(cur.clone()))
+                    .child(icon(if open { "up" } else { "chev" }, 12., t.muted))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.picker = if this.picker == Some(id) { None } else { Some(id) };
+                        cx.notify();
+                    })),
+            );
         if !open {
             return row;
         }
@@ -528,24 +470,19 @@ impl RgbApp {
             let cc = hsv(h, j as f32 / (NS - 1) as f32, 1.0);
             cell(200 + j, cc, j == ssel, rgb2hex(cc), true, true)
         }));
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .child(row)
-            .child(
-                div()
-                    .p(px(10.))
-                    .rounded(px(2.))
-                    .bg(t.seg_bg)
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.))
-                    .child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Dải màu")))
-                    .child(hue_row)
-                    .child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Độ đậm (trái = trắng)")))
-                    .child(sat_row),
-            )
+        div().flex().flex_col().gap(px(8.)).child(row).child(
+            div()
+                .p(px(10.))
+                .rounded(px(2.))
+                .bg(t.seg_bg)
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Dải màu")))
+                .child(hue_row)
+                .child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Độ đậm (trái = trắng)")))
+                .child(sat_row),
+        )
     }
 
     pub(super) fn toggle(&self, t: &Theme, id: &'static str, on: bool, f: impl Fn(&mut Config) + Clone + 'static, cx: &mut Context<Self>) -> Stateful<Div> {

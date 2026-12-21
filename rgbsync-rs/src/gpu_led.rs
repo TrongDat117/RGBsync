@@ -53,10 +53,7 @@ impl GpuLed {
     pub fn open() -> Result<Self> {
         unsafe {
             // duong dan tuyet doi trong System32 (app chay quyen Admin)
-            let sys32 = std::env::var_os("SystemRoot")
-                .map(std::path::PathBuf::from)
-                .unwrap_or_else(|| r"C:\Windows".into())
-                .join(r"System32\nvapi64.dll");
+            let sys32 = std::env::var_os("SystemRoot").map(std::path::PathBuf::from).unwrap_or_else(|| r"C:\Windows".into()).join(r"System32\nvapi64.dll");
             let lib = Library::new(&sys32).map_err(|e| anyhow!("{}", crate::i18n::tf("Không load được nvapi64.dll: {}", &[&e])))?;
             let qi: QueryIface = *lib.get::<QueryIface>(b"nvapi_QueryInterface\0")?;
             let get = |id: u32| -> Result<*mut c_void> {
@@ -80,11 +77,8 @@ impl GpuLed {
             }
             let gpu = arr[0];
             let mut buf = [0u8; 64];
-            let name = if nm(gpu, buf.as_mut_ptr()) == 0 {
-                String::from_utf8_lossy(buf.split(|&c| c == 0).next().unwrap_or(&[])).to_string()
-            } else {
-                "?".into()
-            };
+            let name =
+                if nm(gpu, buf.as_mut_ptr()) == 0 { String::from_utf8_lossy(buf.split(|&c| c == 0).next().unwrap_or(&[])).to_string() } else { "?".into() };
             Ok(Self { _lib: lib, write, gpu, name })
         }
     }

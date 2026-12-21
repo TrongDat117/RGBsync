@@ -44,12 +44,7 @@ impl RgbApp {
                 }
                 cx.notify();
             }));
-        let ram_devs = st
-            .ram_devices
-            .iter()
-            .map(|(a, n, l)| format!("0x{a:02X} {n} ({l} LED)"))
-            .collect::<Vec<_>>()
-            .join(" · ");
+        let ram_devs = st.ram_devices.iter().map(|(a, n, l)| format!("0x{a:02X} {n} ({l} LED)")).collect::<Vec<_>>().join(" · ");
         div()
             .size_full()
             .flex()
@@ -89,11 +84,7 @@ impl RgbApp {
                         .w(px(220.))
                         .into_any_element(),
                     ))
-                    .child(item(
-                        tr("Đèn RAM"),
-                        tr(&st.ram).to_string(),
-                        self.toggle(t, "s-ram", cfg.ram.on, |c| c.ram.on = !c.ram.on, cx).into_any_element(),
-                    ))
+                    .child(item(tr("Đèn RAM"), tr(&st.ram).to_string(), self.toggle(t, "s-ram", cfg.ram.on, |c| c.ram.on = !c.ram.on, cx).into_any_element()))
                     .child(item(
                         tr("Đèn card đồ họa"),
                         tr(&st.gpu).to_string(),
@@ -114,10 +105,12 @@ impl RgbApp {
                     .child(div().text_size(px(12.)).text_color(t.muted).child(ram_devs))
                     .child(div().child(format!("Card: {}", tr(&st.gpu))))
                     .child(div().flex_1())
-                    .child(div().text_size(px(11.)).text_color(t.muted).child(tf(
-                        "RGBsync (Rust + GPUI) · cấu hình: {}",
-                        &[&crate::config::dir().join("config.json").display()],
-                    )))
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .text_color(t.muted)
+                            .child(tf("RGBsync (Rust + GPUI) · cấu hình: {}", &[&crate::config::dir().join("config.json").display()])),
+                    )
                     .child(div().text_size(px(11.)).text_color(t.muted).child(tf("Màu hiện tại: {}", &[&rgb2hex(hex2rgb(&cfg.effect.color))]))),
             )
     }

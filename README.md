@@ -140,7 +140,12 @@ rgbsync-rs/
   src/disks.rs        drives: temperature, NVMe SMART, volumes
   src/lcd.rs          cooler screen: USB protocol, image / GIF decoding, screen thread, rotation, schedule
   src/lcd_draw.rs     draws the 320×240 frame: components, styles, palettes, ready-made screens
-  src/ui.rs           the whole GPUI interface (4 pages, themes, mecha panels)
+  src/ui.rs           GPUI shell: theme, mecha panels, app state, top bar, render
+  src/ui/widgets.rs   shared widgets: panels, sensor rows, charts, RAM photo, pickers
+  src/ui/home.rs      home page: quick controls, live board / card / RAM pictures
+  src/ui/led.rs       LED page: chip effects, animations, temperature, per zone
+  src/ui/sensors_page.rs  sensors page: CPU, GPU, RAM, drives, fans, network
+  src/ui/settings.rs  settings page
   src/ui/lcd_page.rs  cooler screen editor
   src/ui/lcd_text.rs  text input field (Windows IME)
   src/ui/help.rs      F1 help overlay (topics per page, shortcuts, troubleshooting)

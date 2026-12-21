@@ -59,9 +59,8 @@ impl RgbApp {
                 vec![
                     row(tr("Tải"), fmt(s.cpu_load, 1, " %")),
                     row(tr("Xung cao nhất"), s.cpu_clock.map(|v| format!("{v} MHz")).unwrap_or("—".into())),
-                    row(tr("Cao nhất 10 phút"), fmt(hist_max(&hist, |x| x.cpu_t), 0, " °C")).when(!cpu_err.is_empty(), |d| {
-                        d.child(div().text_size(px(11.)).text_color(t.bad).child(cpu_err.clone()))
-                    }),
+                    row(tr("Cao nhất 10 phút"), fmt(hist_max(&hist, |x| x.cpu_t), 0, " °C"))
+                        .when(!cpu_err.is_empty(), |d| d.child(div().text_size(px(11.)).text_color(t.bad).child(cpu_err.clone()))),
                 ],
             ))
             .child(card(
@@ -102,7 +101,9 @@ impl RgbApp {
                     .fans
                     .iter()
                     .enumerate()
-                    .filter_map(|(i, v)| v.map(|r| row(crate::superio::FAN_NAMES[i], if r > 0.0 { format!("{r:.0} RPM") } else { tr("Đứng / không cắm").to_string() })))
+                    .filter_map(|(i, v)| {
+                        v.map(|r| row(crate::superio::FAN_NAMES[i], if r > 0.0 { format!("{r:.0} RPM") } else { tr("Đứng / không cắm").to_string() }))
+                    })
                     .collect();
                 if rows.is_empty() {
                     rows.push(row(tr("Quạt"), if s.fan_err.is_empty() { "—".into() } else { s.fan_err.clone() }));
@@ -131,7 +132,12 @@ impl RgbApp {
             2 => {
                 for (i, d) in disks.iter().enumerate() {
                     let ix = d.index as usize;
-                    series.push((short_model(&d.model), DISK_COLORS[i % DISK_COLORS.len()], hist.iter().map(|x| x.disk_t.get(ix).copied().unwrap_or(f32::NAN)).collect(), "°"));
+                    series.push((
+                        short_model(&d.model),
+                        DISK_COLORS[i % DISK_COLORS.len()],
+                        hist.iter().map(|x| x.disk_t.get(ix).copied().unwrap_or(f32::NAN)).collect(),
+                        "°",
+                    ));
                 }
                 (20., 80., Some(70.))
             }
@@ -160,14 +166,14 @@ impl RgbApp {
             .flex()
             .flex_col()
             .gap(px(12.))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(title(t, tr("10 phút gần đây")))
-                    .child(div().w(px(300.)).child(self.ui_seg(t, "chart", &kinds, self.chart_kind, |this, v| this.chart_kind = v, cx))),
-            )
+            .child(div().flex().items_center().justify_between().child(title(t, tr("10 phút gần đây"))).child(div().w(px(300.)).child(self.ui_seg(
+                t,
+                "chart",
+                &kinds,
+                self.chart_kind,
+                |this, v| this.chart_kind = v,
+                cx,
+            ))))
             .child(legend)
             .child(line_chart(t, series.iter().map(|(_, cc, v, _)| (*cc, v.clone())).collect(), lo, hi, warn))
             .child(
@@ -184,9 +190,12 @@ impl RgbApp {
 
         // ---- o dia
         let mut disk_panel = panel(t).flex_1().p(px(18.)).flex().flex_col().gap(px(10.)).child(
-            div().flex().justify_between().items_center().child(title(t, tr("Ổ đĩa"))).child(
-                div().text_size(px(11.5)).text_color(t.muted).child(tr("cập nhật 10 giây/lần")),
-            ),
+            div()
+                .flex()
+                .justify_between()
+                .items_center()
+                .child(title(t, tr("Ổ đĩa")))
+                .child(div().text_size(px(11.5)).text_color(t.muted).child(tr("cập nhật 10 giây/lần"))),
         );
         if disks.is_empty() {
             disk_panel = disk_panel.child(div().text_color(t.muted).child(tr("Đang đọc ổ đĩa…")));
@@ -197,13 +206,7 @@ impl RgbApp {
 
         // ---- chuong trinh an RAM
         let total_mb = s.ram_total_gb.map(|g| g * 1024.0).unwrap_or(0.0);
-        let mut proc_panel = panel(t)
-            .w(px(330.))
-            .p(px(18.))
-            .flex()
-            .flex_col()
-            .gap(px(10.))
-            .child(title(t, tr("Ăn RAM nhiều nhất")));
+        let mut proc_panel = panel(t).w(px(330.)).p(px(18.)).flex().flex_col().gap(px(10.)).child(title(t, tr("Ăn RAM nhiều nhất")));
         if procs.is_empty() {
             proc_panel = proc_panel.child(div().text_color(t.muted).text_size(px(12.)).child(tr("Đang đọc…")));
         }
@@ -226,7 +229,11 @@ impl RgbApp {
                                     .child(div().font_weight(FontWeight::MEDIUM).child(name.clone()))
                                     .when(*n > 1, |d| d.child(div().text_color(t.muted).child(format!("×{n}")))),
                             )
-                            .child(div().font_weight(FontWeight::SEMIBOLD).child(if *mb >= 1024.0 { format!("{:.1} GB", mb / 1024.0) } else { format!("{mb:.0} MB") })),
+                            .child(div().font_weight(FontWeight::SEMIBOLD).child(if *mb >= 1024.0 {
+                                format!("{:.1} GB", mb / 1024.0)
+                            } else {
+                                format!("{mb:.0} MB")
+                            })),
                     )
                     .child(div().h(px(5.)).rounded(px(3.)).bg(t.seg_bg).child(div().h_full().rounded(px(3.)).bg(ram_c).w(gpui::relative(f)))),
             );
@@ -260,9 +267,10 @@ impl RgbApp {
             info.push(tf("{} giờ chạy", &[&group_num(h)]));
         }
         if let Some(sp) = d.spare_pct
-            && sp < 100 {
-                info.push(tf("Dự phòng {}%", &[&sp]));
-            }
+            && sp < 100
+        {
+            info.push(tf("Dự phòng {}%", &[&sp]));
+        }
         if !d.nvme && info.is_empty() {
             info.push(tr("HDD: chỉ đọc được nhiệt độ").into());
         }
@@ -273,14 +281,7 @@ impl RgbApp {
             Some(_) => t.ok,
             None => t.muted,
         };
-        let mut card = div()
-            .p(px(12.))
-            .rounded(px(2.))
-            .border_1()
-            .border_color(if hot || bad { t.bad } else { t.line })
-            .flex()
-            .gap(px(14.))
-            .items_center();
+        let mut card = div().p(px(12.)).rounded(px(2.)).border_1().border_color(if hot || bad { t.bad } else { t.line }).flex().gap(px(14.)).items_center();
         // nhiet do
         card = card.child(
             div()
@@ -303,19 +304,12 @@ impl RgbApp {
                     .gap(px(8.))
                     .child(div().size(px(8.)).rounded(px(4.)).bg(dot))
                     .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(d.model.clone()))
-                    .child(
-                        div()
-                            .px(px(6.))
-                            .py(px(1.))
-                            .rounded(px(5.))
-                            .bg(t.seg_bg)
-                            .text_size(px(10.5))
-                            .text_color(t.text2)
-                            .child(if d.nvme { "NVMe" } else { "SATA" }),
-                    )
-                    .when(d.health().is_some(), |x| {
-                        x.child(div().size(px(7.)).rounded(px(4.)).bg(health_c))
-                    }),
+                    .child(div().px(px(6.)).py(px(1.)).rounded(px(5.)).bg(t.seg_bg).text_size(px(10.5)).text_color(t.text2).child(if d.nvme {
+                        "NVMe"
+                    } else {
+                        "SATA"
+                    }))
+                    .when(d.health().is_some(), |x| x.child(div().size(px(7.)).rounded(px(4.)).bg(health_c))),
             )
             .child(div().text_size(px(11.5)).text_color(if bad { t.bad } else { t.muted }).child(if bad {
                 tf("{} · CÓ CẢNH BÁO TỪ Ổ", &[&info.join(" · ")])
@@ -324,7 +318,13 @@ impl RgbApp {
             }));
         for &(l, tot, used) in &d.volumes {
             let f = (used / tot).clamp(0.0, 1.0);
-            let bc = if f > 0.9 { t.bad } else if f > 0.75 { t.accent2 } else { t.ok };
+            let bc = if f > 0.9 {
+                t.bad
+            } else if f > 0.75 {
+                t.accent2
+            } else {
+                t.ok
+            };
             mid = mid.child(
                 div()
                     .flex()
