@@ -6,18 +6,24 @@ impl RgbApp {
     // --------------------------------------------------------- cam bien --
     pub(super) fn page_sensors(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.eng.sensors();
-        let row = |k: &str, v: String| {
-            div()
-                .flex()
-                .justify_between()
-                .text_size(px(12.5))
-                .py(px(5.))
-                .border_b_1()
-                .border_color(t.line)
-                .child(div().text_color(t.text2).child(k.to_string()))
-                .child(div().font_weight(FontWeight::SEMIBOLD).child(v))
-        };
-        let row_c = |k: &str, v: String, vc: Hsla| row(k, String::new()).child(div().font_weight(FontWeight::SEMIBOLD).text_color(vc).child(v));
+        // nhan giu nguyen, gia tri dai thi cat "…" (khong day the tran ra ngoai)
+        let row_c =
+            |k: &str, v: String, vc: Hsla| {
+                div()
+                    .flex()
+                    .gap(px(10.))
+                    .text_size(px(12.5))
+                    .py(px(5.))
+                    .border_b_1()
+                    .border_color(t.line)
+                    .child(div().flex_none().text_color(t.text2).child(k.to_string()))
+                    .child(
+                        div().flex_1().min_w_0().flex().justify_end().child(
+                            div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().font_weight(FontWeight::SEMIBOLD).text_color(vc).child(v),
+                        ),
+                    )
+            };
+        let row = |k: &str, v: String| row_c(k, v, t.text);
         let meter = |v: Option<f32>, max: f32, color: Hsla| {
             let f = (v.unwrap_or(0.0) / max).clamp(0.0, 1.0);
             div().h(px(6.)).rounded(px(3.)).bg(t.seg_bg).child(div().h_full().rounded(px(3.)).bg(color).w(gpui::relative(f)))
@@ -25,6 +31,7 @@ impl RgbApp {
         let card = |title: String, sub: String, big: String, big_c: Hsla, m: Div, rows: Vec<Div>| {
             panel(t)
                 .flex_1()
+                .min_w_0()
                 .px(px(18.))
                 .py(px(14.))
                 .flex()
@@ -41,7 +48,7 @@ impl RgbApp {
                 .child(m)
                 .children(rows)
         };
-        let cpu_err = if s.cpu_temp.is_none() && !s.cpu_temp_err.is_empty() { format!(" ({})", s.cpu_temp_err) } else { String::new() };
+        let cpu_err = if s.cpu_temp.is_none() && !s.cpu_temp_err.is_empty() { s.cpu_temp_err.clone() } else { String::new() };
         let (hist, disks, procs) = {
             let e = self.eng.sensors.extra.read();
             (e.hist.iter().copied().collect::<Vec<_>>(), e.disks.clone(), e.procs.clone())
@@ -59,8 +66,12 @@ impl RgbApp {
                 vec![
                     row(tr("Tải"), fmt(s.cpu_load, 1, " %")),
                     row(tr("Xung cao nhất"), s.cpu_clock.map(|v| format!("{v} MHz")).unwrap_or("—".into())),
-                    row(tr("Cao nhất 10 phút"), fmt(hist_max(&hist, |x| x.cpu_t), 0, " °C"))
-                        .when(!cpu_err.is_empty(), |d| d.child(div().text_size(px(11.)).text_color(t.bad).child(cpu_err.clone()))),
+                    // khong doc duoc nhiet: hien ly do (do) thay cho so cao nhat
+                    if cpu_err.is_empty() {
+                        row(tr("Cao nhất 10 phút"), fmt(hist_max(&hist, |x| x.cpu_t), 0, " °C"))
+                    } else {
+                        row_c(tr("Nhiệt độ"), cpu_err.clone(), t.bad)
+                    },
                 ],
             ))
             .child(card(

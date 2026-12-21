@@ -262,12 +262,12 @@ impl RgbApp {
                                 .child(k.to_string()),
                         ),
                     )
-                    .child(div().flex_1().text_size(px(13.)).text_color(t.text2).child(d.to_string())),
+                    .child(div().flex_1().min_w_0().text_size(px(13.)).text_color(t.text2).child(d.to_string())),
                 None => div()
                     .flex()
                     .gap(px(10.))
                     .child(div().mt(px(7.)).size(px(5.)).flex_none().bg(t.accent))
-                    .child(div().flex_1().text_size(px(13.5)).line_height(px(20.)).child(s.to_string())),
+                    .child(div().flex_1().min_w_0().text_size(px(13.5)).line_height(px(20.)).child(s.to_string())),
             }
         }));
 

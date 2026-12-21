@@ -697,10 +697,10 @@ impl RgbApp {
                 }))
         }));
 
-        let left = panel_hot(t)
+        let left = div()
             .id("lcd-left")
-            .flex_none()
-            .w(px(LW as f32 * SC + 38.))
+            .flex_1()
+            .min_h_0()
             .p(px(18.))
             .flex()
             .flex_col()
@@ -751,7 +751,7 @@ impl RgbApp {
             }),
         );
 
-        let mut right = panel(t).id("lcd-side").flex_1().min_w_0().p(px(18.)).flex().flex_col().gap(px(10.)).overflow_y_scroll().child(tabs);
+        let mut right = div().id("lcd-side").flex_1().min_h_0().p(px(18.)).flex().flex_col().gap(px(10.)).overflow_y_scroll().child(tabs);
 
         match tab {
             // ---- thanh phan dang chon
@@ -1084,8 +1084,9 @@ impl RgbApp {
                     cx.notify();
                 }),
             )
-            .child(left)
-            .child(right)
+            // tam nen dung yen, chi khoi ben trong cuon
+            .child(panel_hot(t).flex_none().w(px(LW as f32 * SC + 38.)).flex().flex_col().child(left))
+            .child(panel(t).flex_1().min_w_0().flex().flex_col().child(right))
     }
 }
 
@@ -1326,7 +1327,7 @@ impl RgbApp {
         let sts = styles(kind);
         let content = !sts.is_empty() || num_kind || kind == "text" || kind == "media";
         if content {
-            p = p.child(sec(t, tr("Nội dung")));
+            p = p.child(sec(t, if crate::i18n::is_en() { "Content" } else { "Nội dung" }));
         }
         if !sts.is_empty() {
             let cur = if w.style.is_empty() { sts[0].0 } else { w.style.as_str() };

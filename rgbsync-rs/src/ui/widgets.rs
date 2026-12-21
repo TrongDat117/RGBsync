@@ -226,7 +226,7 @@ pub(super) fn group_num(n: u64) -> String {
     let mut out = String::new();
     for (i, ch) in s.chars().enumerate() {
         if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push('.');
+            out.push(if crate::i18n::is_en() { ',' } else { '.' });
         }
         out.push(ch);
     }
