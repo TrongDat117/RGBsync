@@ -523,6 +523,40 @@ pub fn wants_seconds(ws: &[Widget]) -> bool {
 fn wcolor(w: &Widget, def: C3) -> C3 {
     if w.color.len() >= 6 { hex2rgb(&w.color) } else { def }
 }
+/// mau chu so / mau nhan do nguoi dung chon
+fn ncol(w: &Widget, def: C3) -> C3 {
+    if w.ncolor.len() >= 6 { hex2rgb(&w.ncolor) } else { def }
+}
+fn lcol(w: &Widget, def: C3) -> C3 {
+    if w.lcolor.len() >= 6 { hex2rgb(&w.lcolor) } else { def }
+}
+/// he so co chu so / nhan (100% = mac dinh)
+fn nk(w: &Widget) -> f32 {
+    if w.nsz <= 0 { 1.0 } else { w.nsz.clamp(30, 300) as f32 / 100.0 }
+}
+fn lk(w: &Widget) -> f32 {
+    if w.lsz <= 0 { 1.0 } else { w.lsz.clamp(30, 300) as f32 / 100.0 }
+}
+fn wsrc(w: &Widget) -> Src {
+    let mut s = src(&w.src);
+    if w.nounit {
+        s.unit = "";
+    }
+    s
+}
+fn wlabel<'a>(w: &'a Widget, def: &'static str) -> &'a str {
+    if w.nolabel {
+        ""
+    } else if w.text.is_empty() {
+        def
+    } else {
+        w.text.as_str()
+    }
+}
+/// Thu nho / phong to o chu theo he so k, giu tam doc
+fn kbox(y: f32, hh: f32, k: f32) -> (f32, f32) {
+    (y + hh * (1.0 - k) / 2.0, hh * k)
+}
 
 /// Ve 1 widget. `media`: khung hinh anh/GIF hien tai da co dung kich thuoc w x h.
 pub fn draw_widget(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, media: Option<&[u8]>) {
@@ -543,7 +577,8 @@ pub fn draw_widget(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, media: Op
         "info" => {
             let name = if st == "gpu" { &d.gpu_name } else { &d.cpu_name };
             let s = if name.is_empty() { "--" } else { name.as_str() };
-            cv.text_fit(s, x, y, ww, hh, wcolor(w, p.text), true, 0);
+            let (yy, hk) = kbox(y, hh, nk(w));
+            cv.text_fit(s, x, yy, ww, hk, ncol(w, wcolor(w, p.text)), true, 0);
         }
         "deco" => deco(cv, p, w, d, st),
         "bar" => bar(cv, p, w, d, st, x, y, ww, hh),
@@ -557,23 +592,25 @@ pub fn draw_widget(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, media: Op
                 ["CN", "T2", "T3", "T4", "T5", "T6", "T7"]
             };
             let s = format!("{}  {day:02}/{mon:02}", names[wd as usize % 7]);
-            cv.text_fit(&s, x, y, ww, hh, wcolor(w, p.muted), false, 1);
+            let (yy, hk) = kbox(y, hh, nk(w));
+            cv.text_fit(&s, x, yy, ww, hk, ncol(w, wcolor(w, p.muted)), false, 1);
         }
         "fx" => fx(cv, p, w, d, st),
         _ => {
             let s = if w.text.is_empty() { "RGBsync" } else { w.text.as_str() };
-            cv.text_fit(s, x, y, ww, hh, wcolor(w, p.text), true, 0);
+            let (yy, hk) = kbox(y, hh, nk(w));
+            cv.text_fit(s, x, yy, ww, hk, ncol(w, wcolor(w, p.text)), true, 0);
         }
     }
 }
 
 #[allow(clippy::too_many_arguments)]
 fn gauge(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: f32, ww: f32, hh: f32) {
-    let s = src(&w.src);
+    let s = wsrc(w);
     let v = d.get(&w.src);
     let col = wcolor(w, level_color(p, &s, v));
     let f = v.map(|v| (v / s.max).clamp(0.0, 1.0)).unwrap_or(0.0);
-    let label = if w.text.is_empty() { s.label } else { w.text.as_str() };
+    let label = wlabel(w, s.label);
     let num = fmt(v, s.dec);
     // (tam, ban kinh, goc dau, quet)
     let (cx, cy, r, a0, sweep) = match st {
@@ -623,37 +660,37 @@ fn gauge(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y
             }
         }
     }
-    let us = r * 0.24;
+    let us = r * 0.24 * nk(w);
     let uw = cv.text_w(s.unit, us, false);
     if st == "half" {
-        cv.text_fit(label, cx - r * 0.5, cy - r * 0.8, r, r * 0.2, p.accent, true, 1);
-        let ns = r * 0.52;
+        cv.text_fit(label, cx - r * 0.5, cy - r * 0.8, r, r * 0.2 * lk(w), lcol(w, p.accent), true, 1);
+        let ns = r * 0.52 * nk(w);
         let nw = cv.text_w(&num, ns, true);
         let nx = cx - (nw + 2.0 + uw) / 2.0;
-        cv.text(&num, ns, nx, cy - ns * 1.02, p.text, true);
+        cv.text(&num, ns, nx, cy - ns * 1.02, ncol(w, p.text), true);
         cv.text(s.unit, us, nx + nw + 2.0, cy - ns * 1.02, col, false);
     } else {
-        cv.text_fit(label, cx - r * 0.5, cy - r * 0.6, r, r * 0.24, p.accent, true, 1);
-        let ns = r * 0.7;
+        cv.text_fit(label, cx - r * 0.5, cy - r * 0.6, r, r * 0.24 * lk(w), lcol(w, p.accent), true, 1);
+        let ns = r * 0.7 * nk(w);
         let nw = cv.text_w(&num, ns, true);
         let nx = cx - (nw + 2.0 + uw) / 2.0;
-        cv.text(&num, ns, nx, cy - ns * 0.42, p.text, true);
+        cv.text(&num, ns, nx, cy - ns * 0.42, ncol(w, p.text), true);
         cv.text(s.unit, us, nx + nw + 2.0, cy - ns * 0.42, col, false);
     }
 }
 
 #[allow(clippy::too_many_arguments)]
 fn bar(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: f32, ww: f32, hh: f32) {
-    let s = src(&w.src);
+    let s = wsrc(w);
     let v = d.get(&w.src);
     let col = wcolor(w, level_color(p, &s, v));
-    let label = if w.text.is_empty() { s.label } else { w.text.as_str() };
+    let label = wlabel(w, s.label);
     let f = v.map(|v| (v / s.max).clamp(0.0, 1.0)).unwrap_or(0.0);
     let val = format!("{}{}", fmt(v, s.dec), s.unit);
     if st == "vert" {
         let ts = (ww * 0.3).clamp(8.0, 20.0);
-        cv.text_fit(label, x, y, ww, ts, p.accent, true, 1);
-        cv.text_fit(&val, x, y + hh - ts, ww, ts, p.text, true, 1);
+        cv.text_fit(label, x, y, ww, ts * lk(w), lcol(w, p.accent), true, 1);
+        cv.text_fit(&val, x, y + hh - ts * nk(w), ww, ts * nk(w), ncol(w, p.text), true, 1);
         let (by0, by1) = (y + ts * 1.25, y + hh - ts * 1.25);
         let seg = 5.0;
         let n = (((by1 - by0) + 2.0) / (seg + 2.0)).max(1.0) as i32;
@@ -667,11 +704,13 @@ fn bar(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: 
         return;
     }
     let ts = (hh * 0.42).max(8.0);
-    cv.text(label, ts, x, y, p.accent, true);
-    let vw = cv.text_w(&val, ts, true);
-    cv.text(&val, ts, x + ww - vw, y, p.text, true);
-    let by = (y + ts * 1.15) as i32;
-    let bh = ((hh - ts * 1.15) as i32).max(3);
+    let (tl, tv) = (ts * lk(w), ts * nk(w));
+    let row = tl.max(tv);
+    cv.text(label, tl, x, y + row - tl, lcol(w, p.accent), true);
+    let vw = cv.text_w(&val, tv, true);
+    cv.text(&val, tv, x + ww - vw, y + row - tv, ncol(w, p.text), true);
+    let by = (y + row * 1.15) as i32;
+    let bh = ((hh - row * 1.15) as i32).max(3);
     if st == "solid" || st == "grad" {
         cv.rect(w.x, by, w.w, bh, p.track, 1.0);
         let fw = (ww * f) as i32;
@@ -702,16 +741,18 @@ fn bar(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: 
 
 #[allow(clippy::too_many_arguments)]
 fn graph(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: f32, ww: f32, hh: f32) {
-    let s = src(&w.src);
+    let s = wsrc(w);
     let v = d.get(&w.src);
     let col = wcolor(w, level_color(p, &s, v));
     let span = w.span.clamp(30, 600) as usize;
-    let label = if w.text.is_empty() { s.label } else { w.text.as_str() };
-    let ts = (hh * 0.17).clamp(12.0, 22.0);
-    cv.text(label, ts, x, y, p.accent, true);
+    let label = wlabel(w, s.label);
+    let ts0 = (hh * 0.17).clamp(12.0, 22.0);
+    let (tl, tv) = (ts0 * lk(w), ts0 * nk(w));
+    let ts = tl.max(tv);
+    cv.text(label, tl, x, y + ts - tl, lcol(w, p.accent), true);
     let val = format!("{}{}", fmt(v, s.dec), s.unit);
-    let vw = cv.text_w(&val, ts, true);
-    cv.text(&val, ts, x + ww - vw, y, p.text, true);
+    let vw = cv.text_w(&val, tv, true);
+    cv.text(&val, tv, x + ww - vw, y + ts - tv, ncol(w, p.text), true);
     let mins = format!("{}m", span / 60);
     let mw = cv.text_w(&mins, ts * 0.8, false);
     cv.text(&mins, ts * 0.8, x + ww - vw - mw - 8.0, y + ts * 0.1, p.muted, false);
@@ -798,7 +839,8 @@ fn graph(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y
 #[allow(clippy::too_many_arguments)]
 fn clock(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: f32, ww: f32, hh: f32) {
     let (h, m, sec, _, _, _) = d.time;
-    let col = wcolor(w, p.text);
+    let col = ncol(w, wcolor(w, p.text));
+    let (y, hh) = if st == "analog" { (y, hh) } else { kbox(y, hh, nk(w)) };
     match st {
         "analog" => {
             let r = ww.min(hh) / 2.0 - 1.0;
@@ -1304,16 +1346,16 @@ fn pair_of(src: &str) -> &'static str {
 
 #[allow(clippy::too_many_arguments)]
 fn value(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: f32, ww: f32, hh: f32) {
-    let s = src(&w.src);
+    let s = wsrc(w);
     let v = d.get(&w.src);
     let col = wcolor(w, level_color(p, &s, v));
-    let label = if w.text.is_empty() { s.label } else { w.text.as_str() };
+    let label = wlabel(w, s.label);
     let num = fmt(v, s.dec);
     match st {
         "big" => {
-            let ls = (hh * 0.17).max(8.0);
-            cv.text_fit(label, x, y, ww, ls, p.accent, true, 1);
-            let ns = hh - ls * 1.6;
+            let ls = (hh * 0.17).max(8.0) * lk(w);
+            cv.text_fit(label, x, y, ww, ls, lcol(w, p.accent), true, 1);
+            let ns = (hh - ls * 1.6) * nk(w);
             let us = ns * 0.3;
             let uw = cv.text_w(s.unit, us, false);
             let mut size = ns;
@@ -1324,7 +1366,7 @@ fn value(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y
             let nw = cv.text_w(&num, size, true);
             let nx = x + (ww - nw - uw - 4.0) / 2.0;
             let ny = y + ls * 1.4 + (ns - size) / 2.0;
-            cv.text(&num, size, nx, ny, p.text, true);
+            cv.text(&num, size, nx, ny, ncol(w, p.text), true);
             cv.text(s.unit, us, nx + nw + 4.0, ny, col, false);
             cv.rect((x + ww / 2.0 - ww * 0.12) as i32, (y + hh - 3.0) as i32, (ww * 0.24) as i32, 2, col, 1.0);
         }
@@ -1333,12 +1375,13 @@ fn value(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y
             cv.rect(w.x, w.y, w.w, w.h, mix(p.bg, col, 0.3), 1.0);
             cv.rect(w.x, w.y, w.w, 3, col, 1.0);
             let pad = (ww.min(hh) * 0.08).max(6.0);
-            let ls = (hh * 0.16).clamp(12.0, 22.0);
-            cv.text(label, ls, x + pad, y + pad, p.text, true);
+            let ls = (hh * 0.16).clamp(12.0, 22.0) * lk(w);
+            cv.text(label, ls, x + pad, y + pad, lcol(w, p.text), true);
             let uw = cv.text_w(s.unit, ls, true);
             cv.text(s.unit, ls, x + ww - pad - uw, y + pad, mix(col, p.text, 0.35), true);
             let top = y + pad + ls * 1.2;
-            cv.text_fit(&num, x + pad, top, ww - pad * 2.0, y + hh - pad * 0.6 - top, p.text, true, 1);
+            let (ty, th) = kbox(top, y + hh - pad * 0.6 - top, nk(w));
+            cv.text_fit(&num, x + pad, ty, ww - pad * 2.0, th, ncol(w, p.text), true, 1);
         }
         "hud" => {
             let l = (ww.min(hh) * 0.22).clamp(6.0, 18.0) as i32;
@@ -1348,26 +1391,28 @@ fn value(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y
                 cv.rect(cx, if sy > 0 { cy } else { cy - l + 2 }, 2, l, p.accent, 1.0);
             }
             let pad = (ww.min(hh) * 0.1).max(5.0);
-            let ls = (hh * 0.2).max(8.0);
-            cv.text(label, ls, x + pad, y + pad, p.muted, true);
+            let ls = (hh * 0.2).max(8.0) * lk(w);
+            cv.text(label, ls, x + pad, y + pad, lcol(w, p.muted), true);
             cv.rect((x + pad) as i32, (y + pad + ls * 1.05) as i32, 3, 3, col, 1.0);
             let top = y + pad + ls * 1.3;
-            let ns = (y + hh - pad) - top;
+            let ns = ((y + hh - pad) - top) * nk(w);
             let us = ns * 0.32;
             let uw = cv.text_w(s.unit, us, false);
-            let sz = cv.text_fit(&num, x + pad, top, ww - pad * 2.0 - uw - 4.0, ns, p.text, true, 0);
+            let sz = cv.text_fit(&num, x + pad, top, ww - pad * 2.0 - uw - 4.0, ns, ncol(w, p.text), true, 0);
             let nw = cv.text_w(&num, sz, true);
             cv.text(s.unit, us, x + pad + nw + 3.0, top + (ns - sz) / 2.0, col, false);
         }
         _ => {
-            let ls = (hh * 0.26).max(8.0);
-            cv.text(label, ls, x, y, p.accent, true);
-            cv.rect(w.x, (y + ls * 1.02) as i32, (ww * 0.18) as i32, 2, col, 1.0);
+            let ls = (hh * 0.26).max(8.0) * lk(w);
+            cv.text(label, ls, x, y, lcol(w, p.accent), true);
+            if !label.is_empty() {
+                cv.rect(w.x, (y + ls * 1.02) as i32, (ww * 0.18) as i32, 2, col, 1.0);
+            }
             let top = y + ls * 1.25;
-            let ns = (hh - ls * 1.25) * 0.98;
+            let ns = (hh - ls * 1.25) * 0.98 * nk(w);
             let us = ns * 0.36;
             let uw = cv.text_w(s.unit, us, false);
-            let sz = cv.text_fit(&num, x, top, ww - uw - 4.0, ns, p.text, true, 0);
+            let sz = cv.text_fit(&num, x, top, ww - uw - 4.0, ns, ncol(w, p.text), true, 0);
             let nw = cv.text_w(&num, sz, true);
             cv.text(s.unit, us, x + nw + 3.0, top + (ns - sz) / 2.0 + sz * 0.02, col, false);
         }
@@ -1376,11 +1421,11 @@ fn value(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y
 
 #[allow(clippy::too_many_arguments)]
 fn gauge2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: f32, ww: f32, hh: f32) {
-    let s = src(&w.src);
+    let s = wsrc(w);
     let v = d.get(&w.src);
     let col = wcolor(w, level_color(p, &s, v));
     let f = v.map(|v| (v / s.max).clamp(0.0, 1.0)).unwrap_or(0.0);
-    let label = if w.text.is_empty() { s.label } else { w.text.as_str() };
+    let label = wlabel(w, s.label);
     let num = fmt(v, s.dec);
     let r = ww.min(hh) / 2.0 - 1.0;
     let (cx, cy) = (x + ww / 2.0, y + hh / 2.0);
@@ -1410,9 +1455,9 @@ fn gauge2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, 
                 cv.circle(cx + ae.cos() * rr, cy + ae.sin() * rr, th * 0.45, [255, 255, 255], 0.95);
             }
             cv.arc(cx, cy, rr - th * 1.6, 1.0, a0, a0 + sweep, p.seam, 0.8);
-            let ns = r * 0.68;
-            center_num(cv, ns, cy - ns * 0.55, p.text, col);
-            cv.text_fit(label, cx - r * 0.45, cy + ns * 0.5, r * 0.9, r * 0.22, p.muted, true, 1);
+            let ns = r * 0.68 * nk(w);
+            center_num(cv, ns, cy - ns * 0.55, ncol(w, p.text), col);
+            cv.text_fit(label, cx - r * 0.45, cy + ns * 0.5, r * 0.9, r * 0.22 * lk(w), lcol(w, p.muted), true, 1);
         }
         "dial" => {
             let (a0, sweep) = (0.75 * PI, 1.5 * PI);
@@ -1434,7 +1479,7 @@ fn gauge2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, 
                 if major {
                     let lv = s.max * i as f32 / 50.0;
                     let t = if s.dec > 0 { format!("{lv:.0}") } else { format!("{}", lv as i32) };
-                    let ts = (r * 0.15).max(10.0);
+                    let ts = (r * 0.15).max(10.0) * lk(w);
                     let tw = cv.text_w(&t, ts, false);
                     let rt = r * 0.58;
                     cv.text(&t, ts, cx + a.cos() * rt - tw / 2.0, cy + a.sin() * rt - ts * 0.36, p.muted, false);
@@ -1445,9 +1490,9 @@ fn gauge2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, 
             cv.line(cx - an.cos() * r * 0.14, cy - an.sin() * r * 0.14, cx + an.cos() * r * 0.8, cy + an.sin() * r * 0.8, (r * 0.04).max(2.0), wcolor(w, p.accent), 1.0);
             cv.circle(cx, cy, (r * 0.09).max(3.0), p.seam, 1.0);
             cv.circle(cx, cy, (r * 0.05).max(2.0), wcolor(w, p.accent), 1.0);
-            let ns = r * 0.4;
-            center_num(cv, ns, cy + r * 0.16, p.text, col);
-            cv.text_fit(label, cx - r * 0.3, cy + r * 0.6, r * 0.6, r * 0.18, p.accent, true, 1);
+            let ns = r * 0.4 * nk(w);
+            center_num(cv, ns, cy + r * 0.16, ncol(w, p.text), col);
+            cv.text_fit(label, cx - r * 0.3, cy + r * 0.6, r * 0.6, r * 0.18 * lk(w), lcol(w, p.accent), true, 1);
         }
         _ => {
             // vong doi: ngoai = nguon chinh, trong = nguon phu
@@ -1468,11 +1513,13 @@ fn gauge2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, 
             if f2 > 0.0 {
                 cv.arc(cx, cy, r2, th * 0.7, a0, a0 + 2.0 * PI * f2, mix(c2, p.text, 0.25), 0.9);
             }
-            cv.text_fit(label, cx - r * 0.4, cy - r * 0.56, r * 0.8, r * 0.2, p.accent, true, 1);
-            let ns = r * 0.56;
-            center_num(cv, ns, cy - ns * 0.45, p.text, col);
+            cv.text_fit(label, cx - r * 0.4, cy - r * 0.56, r * 0.8, r * 0.2 * lk(w), lcol(w, p.accent), true, 1);
+            let ns = r * 0.56 * nk(w);
+            center_num(cv, ns, cy - ns * 0.45, ncol(w, p.text), col);
             let sub = format!("{} {}{}", s2.label, fmt(v2, s2.dec), s2.unit);
-            cv.text_fit(&sub, cx - r * 0.5, cy + r * 0.3, r, r * 0.18, p.muted, true, 1);
+            if !w.nolabel {
+                cv.text_fit(&sub, cx - r * 0.5, cy + r * 0.3, r, r * 0.18 * lk(w), lcol(w, p.muted), true, 1);
+            }
         }
     }
 }

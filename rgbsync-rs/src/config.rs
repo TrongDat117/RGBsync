@@ -151,10 +151,19 @@ pub struct Widget {
     pub span: i32,
     /// nguon phu (vong doi: vong trong)
     pub src2: String,
+    /// co chu so (%; 100 = mac dinh cua kieu)
+    pub nsz: i32,
+    /// co chu nhan (%)
+    pub lsz: i32,
+    /// mau chu so / mau nhan; rong = theo bo mau
+    pub ncolor: String,
+    pub lcolor: String,
+    pub nolabel: bool,
+    pub nounit: bool,
 }
 impl Default for Widget {
     fn default() -> Self {
-        Self { kind: "value".into(), x: 20, y: 20, w: 120, h: 70, src: "cpu_t".into(), color: String::new(), text: String::new(), style: String::new(), span: 120, src2: String::new() }
+        Self { kind: "value".into(), x: 20, y: 20, w: 120, h: 70, src: "cpu_t".into(), color: String::new(), text: String::new(), style: String::new(), span: 120, src2: String::new(), nsz: 100, lsz: 100, ncolor: String::new(), lcolor: String::new(), nolabel: false, nounit: false }
     }
 }
 

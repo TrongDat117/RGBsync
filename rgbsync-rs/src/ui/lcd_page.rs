@@ -8,7 +8,7 @@ use crate::lcd_draw::{PALETTES, PRESETS, SOURCES, has_hist, styles};
 use gpui::{ElementId, ExternalPaths, MouseButton, MouseDownEvent, MouseMoveEvent, PathPromptOptions, Pixels, Point, RenderImage};
 
 /// Ti le phong xem truoc
-const SC: f32 = 2.0;
+const SC: f32 = 1.5;
 const SNAP: i32 = 2;
 const MIN_WH: i32 = 16;
 /// So buoc hoan tac toi da
@@ -43,17 +43,6 @@ const KINDS: [(&str, &str); 12] = [
     ("fx", "Nền chạy"),
     ("deco", "Trang trí"),
     ("media", "Ảnh / GIF"),
-];
-
-/// (ma mau, ten) - rong = tu doi theo nhiet
-const COLORS: [(&str, u32); 7] = [
-    ("", 0),
-    ("#FF7A1A", 0xFF7A1A),
-    ("#35C4E6", 0x35C4E6),
-    ("#ECEEF2", 0xECEEF2),
-    ("#FF3B30", 0xFF3B30),
-    ("#9B5CFF", 0x9B5CFF),
-    ("#3DDC84", 0x3DDC84),
 ];
 
 fn kind_name(k: &str) -> &'static str {
@@ -520,110 +509,60 @@ impl RgbApp {
             }));
 
         let status_ok = st.lcd == "Đang chạy";
-        let left = panel_hot(t)
-            .p(px(18.))
-            .flex()
-            .flex_col()
-            .gap(px(12.))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .child(div().font_family(DISPLAY).font_weight(FontWeight::BOLD).text_size(px(15.)).child(tr("MÀN HÌNH TẢN NHIỆT")))
-                    .child(div().text_size(px(11.5)).text_color(t.muted).child("320 × 240"))
-                    .child(div().flex_1())
-                    .child(
-                        self.small_btn(t, "l-undo", &format!("↶ {}", tr("Hoàn tác")), false)
-                            .when(self.lcd_hist.is_empty(), |d| d.opacity(0.4))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.lcd_step(false);
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        self.small_btn(t, "l-redo", &format!("↷ {}", tr("Làm lại")), false)
-                            .when(self.lcd_fut.is_empty(), |d| d.opacity(0.4))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.lcd_step(true);
-                                cx.notify();
-                            })),
-                    )
-                    .child(div().w(px(6.)))
-                    .child(div().size(px(7.)).rounded(px(4.)).bg(if status_ok { t.ok } else if lc.on && !st.lcd.starts_with("Tạm tắt") { t.bad } else { t.muted }))
-                    .child(div().text_size(px(12.)).text_color(t.text2).child(tr(&st.lcd).to_string()))
-                    .child(self.toggle(t, "lcd-on", lc.on, |c| c.lcd.on = !c.lcd.on, cx)),
-            )
-            .child(preview)
-            .child(div().text_size(px(11.5)).text_color(t.muted).child(tr(
-                "Bấm để chọn · kéo để di chuyển · kéo ô cam ở góc để đổi cỡ · Delete để xoá · phím mũi tên để dịch · thả ảnh/GIF vào khung để làm nền",
-            )));
+        let has_sel = sel.is_some();
+        let n = ws.len();
 
-        // ------------------------------------------------ bang ben phai --
-        let thumbs = self.lcd_thumbs.as_ref().map(|(_, v)| v.clone()).unwrap_or_default();
-        let presets = div().flex().flex_wrap().gap(px(8.)).children(PRESETS.iter().enumerate().map(|(i, (k, name))| {
-            let k = *k;
-            div()
-                .id(SharedString::from(format!("lp-{k}")))
-                .flex()
-                .flex_col()
-                .gap(px(3.))
-                .p(px(3.))
-                .rounded(px(2.))
-                .border_1()
-                .border_color(t.line)
-                .cursor_pointer()
-                .hover(|s| s.border_color(t.accent).bg(t.panel2))
-                .child(
-                    div()
-                        .w(px(128.))
-                        .h(px(96.))
-                        .bg(rgba(0x000000ff))
-                        .when_some(thumbs.get(i).cloned(), |d, ri| d.child(img(ri).size_full())),
-                )
-                .child(div().w(px(128.)).text_size(px(11.)).text_color(t.muted).overflow_hidden().child(tr(name)))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.lcd_sel = None;
-                    this.lcd_edit(move |c| c.lcd.widgets = crate::lcd_draw::preset(k));
-                    cx.notify();
-                }))
-        }));
-
-        // ---- thu vien cua toi: bo cuc da luu + xuat / nhap file
-        let mylib = div()
+        // thanh cong cu: hoan tac + thao tac voi thanh phan dang chon
+        let tool = |this: &Self, id: &'static str, s: String, ok: bool| this.small_btn(t, id, &s, false).when(!ok, |d| d.opacity(0.4));
+        let toolbar = div()
             .flex()
-            .flex_col()
+            .flex_wrap()
+            .items_center()
             .gap(px(6.))
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(6.))
-                    .child(self.small_btn(t, "lsv-save", &format!("+ {}", tr("Lưu bố cục hiện tại")), false).on_click(cx.listener(|this, _, _, cx| {
-                        this.lcd_save_current();
-                        cx.notify();
-                    })))
-                    .child(self.small_btn(t, "lsv-exp", tr("Xuất file…"), false).on_click(cx.listener(|this, _, _, cx| this.lcd_export(cx))))
-                    .child(self.small_btn(t, "lsv-imp", tr("Mở file…"), false).on_click(cx.listener(|this, _, _, cx| this.lcd_import(cx)))),
-            )
-            .when(!self.lcd_msg.is_empty(), |d| d.child(div().text_size(px(11.)).text_color(t.muted).child(self.lcd_msg.clone())))
-            .children(lc.saved.iter().enumerate().map(|(i, s)| {
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(self.lcd_text_field(t, &format!("lsn-{i}"), lcd_text::TextTarget::Saved(i), &s.name, "", cx).flex_1())
-                    .child(self.small_btn(t, SharedString::from(format!("lsv-o{i}")), tr("Mở"), false).on_click(cx.listener(move |this, _, _, cx| {
-                        this.lcd_text_commit();
-                        this.lcd_load_saved(i);
-                        cx.notify();
-                    })))
-                    .child(self.small_btn(t, SharedString::from(format!("lsv-d{i}")), "✕", false).text_color(t.bad).on_click(cx.listener(move |this, _, _, cx| {
-                        this.lcd_text = None;
-                        this.lcd_del_saved(i);
-                        cx.notify();
-                    })))
-            }));
+            .child(tool(self, "l-undo", format!("↶ {}", tr("Hoàn tác")), !self.lcd_hist.is_empty()).on_click(cx.listener(|this, _, _, cx| {
+                this.lcd_step(false);
+                cx.notify();
+            })))
+            .child(tool(self, "l-redo", format!("↷ {}", tr("Làm lại")), !self.lcd_fut.is_empty()).on_click(cx.listener(|this, _, _, cx| {
+                this.lcd_step(true);
+                cx.notify();
+            })))
+            .child(div().w(px(1.)).h(px(18.)).mx(px(4.)).bg(t.line))
+            .child(tool(self, "l-up", format!("▲ {}", tr("Lên lớp")), has_sel).on_click(cx.listener(|this, _, _, cx| {
+                if let Some(i) = this.lcd_sel {
+                    if i + 1 < this.eng.cfg().lcd.widgets.len() {
+                        this.lcd_edit(move |c| c.lcd.widgets.swap(i, i + 1));
+                        this.lcd_sel = Some(i + 1);
+                    }
+                }
+                cx.notify();
+            })))
+            .child(tool(self, "l-down", format!("▼ {}", tr("Xuống lớp")), has_sel).on_click(cx.listener(|this, _, _, cx| {
+                if let Some(i) = this.lcd_sel.filter(|&i| i > 0) {
+                    this.lcd_edit(move |c| c.lcd.widgets.swap(i, i - 1));
+                    this.lcd_sel = Some(i - 1);
+                }
+                cx.notify();
+            })))
+            .child(tool(self, "l-dup", tr("Nhân đôi").to_string(), has_sel).on_click(cx.listener(|this, _, _, cx| {
+                if let Some(i) = this.lcd_sel {
+                    this.lcd_edit(move |c| {
+                        if let Some(mut w) = c.lcd.widgets.get(i).cloned() {
+                            w.x += 10;
+                            w.y += 10;
+                            c.lcd.widgets.insert(i + 1, w);
+                        }
+                    });
+                    this.lcd_sel = Some(i + 1);
+                }
+                cx.notify();
+            })))
+            .child(tool(self, "l-del", format!("✕ {}", tr("Xoá")), has_sel).text_color(t.bad).on_click(cx.listener(|this, _, _, cx| {
+                if let Some(i) = this.lcd_sel {
+                    this.lcd_delete(i);
+                }
+                cx.notify();
+            })));
 
         let add = div().flex().flex_wrap().gap(px(6.)).children(KINDS.iter().map(|(k, name)| {
             let k = *k;
@@ -633,7 +572,7 @@ impl RgbApp {
                     return;
                 }
                 let n = this.eng.cfg().lcd.widgets.len();
-                // nen (anh, nen chay) nam duoi cung, con lai nam tren cung
+                // nen (nen chay) nam duoi cung, con lai nam tren cung
                 let bottom = k == "fx";
                 this.lcd_edit(move |c| {
                     if bottom {
@@ -643,29 +582,31 @@ impl RgbApp {
                     }
                 });
                 this.lcd_sel = Some(if bottom { 0 } else { n });
+                this.lcd_tab = 0;
                 cx.notify();
             }))
         }));
 
         // danh sach lop: tren cung = nam tren cung man hinh
-        let n = ws.len();
         let layers = div().flex().flex_col().gap(px(2.)).children((0..n).rev().map(|i| {
             let w = &ws[i];
             let is_sel = sel == Some(i);
-            let sub = if has_src(&w.kind) { src_name(&w.src).to_string() } else { String::new() };
+            let sub = if has_src(&w.kind) { src_name(&w.src).to_string() } else { styles(&w.kind).iter().find(|s| s.0 == w.style).map(|s| tr(s.1).to_string()).unwrap_or_default() };
             div()
                 .id(("ll", i))
                 .flex()
                 .items_center()
                 .gap(px(8.))
                 .px(px(10.))
-                .py(px(5.))
+                .py(px(4.))
                 .rounded(px(2.))
                 .cursor_pointer()
                 .when(is_sel, |d| d.bg(t.panel2).border_l_2().border_color(t.accent))
                 .when(!is_sel, |d| d.hover(|s| s.bg(t.panel2)))
+                .child(div().w(px(18.)).text_size(px(10.5)).text_color(t.muted).child(format!("{}", n - i)))
                 .child(div().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).child(kind_name(&w.kind)))
                 .child(div().flex_1().text_size(px(11.5)).text_color(t.muted).child(sub))
+                .child(div().text_size(px(10.5)).text_color(t.muted).child(format!("{}×{}", w.w, w.h)))
                 .child(
                     div()
                         .id(("lx", i))
@@ -683,319 +624,239 @@ impl RgbApp {
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.lcd_sel = Some(i);
+                    this.lcd_tab = 0;
                     cx.notify();
                 }))
         }));
 
-        let mut right = panel(t)
-            .id("lcd-side")
-            .flex_1()
-            .min_w_0()
+        let left = panel_hot(t)
+            .id("lcd-left")
+            .flex_none()
+            .w(px(LW as f32 * SC + 38.))
             .p(px(18.))
             .flex()
             .flex_col()
             .gap(px(10.))
             .overflow_y_scroll()
-            .child(label(t, tr("Mẫu khởi đầu (thay bố cục hiện tại)")))
-            .child(presets)
-            .child(label(t, tr("Bố cục của tôi")))
-            .child(mylib)
-            .child(label(t, tr("Thêm thành phần")))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(div().font_family(DISPLAY).font_weight(FontWeight::BOLD).text_size(px(15.)).child(tr("MÀN HÌNH TẢN NHIỆT")))
+                    .child(div().text_size(px(11.5)).text_color(t.muted).child("320 × 240"))
+                    .child(div().flex_1())
+                    .child(div().size(px(7.)).rounded(px(4.)).bg(if status_ok { t.ok } else if lc.on && !st.lcd.starts_with("Tạm tắt") { t.bad } else { t.muted }))
+                    .child(div().text_size(px(12.)).text_color(t.text2).child(tr(&st.lcd).to_string()))
+                    .child(self.toggle(t, "lcd-on", lc.on, |c| c.lcd.on = !c.lcd.on, cx)),
+            )
+            .child(toolbar)
+            .child(preview)
+            .child(div().text_size(px(11.)).text_color(t.muted).child(tr(
+                "Kéo để di chuyển · kéo ô cam ở góc để đổi cỡ · mũi tên dịch 1 điểm (Shift: 10) · Delete xoá · thả ảnh/GIF vào khung để làm nền",
+            )))
+            .child(sec(t, tr("Thêm thành phần")))
             .child(add)
-            .child(label(t, tr("Các lớp (trên cùng nằm trên)")))
+            .child(sec(t, tr("Các lớp (trên cùng nằm trên)")))
             .child(layers);
 
-        // ---- thuoc tinh thanh phan dang chon
-        if let Some(i) = sel {
-            let w = ws[i].clone();
-            // o go chu: noi dung cua "Chữ", hoac nhan thay the cho so lieu
-            let tfield = matches!(w.kind.as_str(), "text" | "value" | "gauge" | "bar" | "graph").then(|| {
-                let ph = if w.kind == "text" { "RGBsync".to_string() } else { format!("{} ({})", tr("Nhãn"), crate::lcd_draw::src(&w.src).label) };
+        // ------------------------------------------------ bang ben phai --
+        let tab = self.lcd_tab;
+        let tabs = div().flex().gap(px(4.)).p(px(3.)).rounded(px(2.)).bg(t.seg_bg).children(
+            [(0u8, tr("Thành phần")), (1, tr("Mẫu & bố cục")), (2, tr("Cài đặt màn"))].into_iter().map(|(k, name)| {
                 div()
+                    .id(("ltab", k as usize))
+                    .flex_1()
+                    .py(px(7.))
                     .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(div().text_size(px(11.5)).text_color(t.muted).child(if w.kind == "text" { tr("Nội dung") } else { tr("Nhãn") }))
-                    .child(self.lcd_text_field(t, &format!("ltx-{i}"), lcd_text::TextTarget::Widget(i), &w.text, &ph, cx).flex_1())
-            });
-            let mut props = div()
-                .flex()
-                .flex_col()
-                .gap(px(8.))
-                .pt(px(6.))
-                .border_t_1()
-                .border_color(t.line)
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .child(div().flex_1().font_family(DISPLAY).font_weight(FontWeight::BOLD).child(kind_name(&w.kind).to_uppercase()))
-                        .child(div().text_size(px(11.5)).text_color(t.muted).child(format!("X {} · Y {} · {}×{}", w.x, w.y, w.w, w.h))),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap(px(6.))
-                        .child(self.small_btn(t, "l-up", &format!("▲ {}", tr("Lên lớp")), false).on_click(cx.listener(move |this, _, _, cx| {
-                            if i + 1 < n {
-                                this.lcd_edit(move |c| c.lcd.widgets.swap(i, i + 1));
-                                this.lcd_sel = Some(i + 1);
-                            }
-                            cx.notify();
-                        })))
-                        .child(self.small_btn(t, "l-down", &format!("▼ {}", tr("Xuống lớp")), false).on_click(cx.listener(move |this, _, _, cx| {
-                            if i > 0 {
-                                this.lcd_edit(move |c| c.lcd.widgets.swap(i, i - 1));
-                                this.lcd_sel = Some(i - 1);
-                            }
-                            cx.notify();
-                        })))
-                        .child(self.small_btn(t, "l-dup", tr("Nhân đôi"), false).on_click(cx.listener(move |this, _, _, cx| {
-                            this.lcd_edit(move |c| {
-                                if let Some(mut w) = c.lcd.widgets.get(i).cloned() {
-                                    w.x += 10;
-                                    w.y += 10;
-                                    c.lcd.widgets.insert(i + 1, w);
-                                }
-                            });
-                            this.lcd_sel = Some(i + 1);
-                            cx.notify();
-                        })))
-                        .child(
-                            self.small_btn(t, "l-del", &format!("✕ {}", tr("Xoá")), false)
-                                .text_color(t.bad)
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.lcd_delete(i);
-                                    cx.notify();
-                                })),
-                        ),
-                )
-                .children(tfield)
-                // can nhanh
-                .child(div().flex().flex_wrap().gap(px(6.)).children(
-                    [("l-cx", "Giữa ngang", 0), ("l-cy", "Giữa dọc", 1), ("l-full", "Toàn màn hình", 2)].into_iter().map(|(id, name, k)| {
-                        self.small_btn(t, id, tr(name), false).on_click(cx.listener(move |this, _, _, cx| {
-                            this.lcd_edit(move |c| {
-                                if let Some(w) = c.lcd.widgets.get_mut(i) {
-                                    match k {
-                                        0 => w.x = (LW as i32 - w.w) / 2,
-                                        1 => w.y = (LH as i32 - w.h) / 2,
-                                        _ => [w.x, w.y, w.w, w.h] = [0, 0, LW as i32, LH as i32],
-                                    }
-                                }
-                            });
-                            cx.notify();
-                        }))
-                    }),
-                ));
-            let sts = styles(&w.kind);
-            if !sts.is_empty() {
-                let cur = if w.style.is_empty() { sts[0].0 } else { w.style.as_str() };
-                props = props.child(label(t, tr("Kiểu"))).child(div().flex().flex_wrap().gap(px(6.)).children(sts.iter().map(|(k, name)| {
-                    let k = *k;
-                    self.small_btn(t, SharedString::from(format!("lst-{k}")), tr(name), cur == k).on_click(cx.listener(move |this, _, _, cx| {
-                        this.lcd_edit(move |c| {
-                            if let Some(w) = c.lcd.widgets.get_mut(i) {
-                                w.style = k.into();
-                            }
-                        });
-                        cx.notify();
-                    }))
-                })));
-            }
-            if w.kind == "graph" {
-                props = props.child(label(t, tr("Khoảng thời gian"))).child(div().flex().gap(px(6.)).children([60, 120, 300, 600].into_iter().map(|s| {
-                    self.small_btn(t, SharedString::from(format!("lspan-{s}")), &tf("{} phút", &[&(s / 60)]), w.span == s).on_click(cx.listener(move |this, _, _, cx| {
-                        this.lcd_edit(move |c| {
-                            if let Some(w) = c.lcd.widgets.get_mut(i) {
-                                w.span = s;
-                            }
-                        });
-                        cx.notify();
-                    }))
-                })));
-            }
-            if has_src(&w.kind) {
-                let graph = w.kind == "graph";
-                props = props.child(label(t, tr("Số liệu"))).child(div().flex().flex_wrap().gap(px(6.)).children(SOURCES.iter().filter(move |(k, _)| !graph || has_hist(k)).map(|(k, name)| {
-                    let k = *k;
-                    self.small_btn(t, SharedString::from(format!("ls-{k}")), tr(name), w.src == k).on_click(cx.listener(move |this, _, _, cx| {
-                        this.lcd_edit(move |c| {
-                            if let Some(w) = c.lcd.widgets.get_mut(i) {
-                                w.src = k.into();
-                            }
-                        });
-                        cx.notify();
-                    }))
-                })));
-            }
-            if w.kind != "media" {
-                props = props.child(label(t, tr("Màu"))).child(div().flex().gap(px(6.)).children(COLORS.iter().map(|(hex, v)| {
-                    let hex = *hex;
-                    let on = w.color.eq_ignore_ascii_case(hex);
-                    div()
-                        .id(SharedString::from(format!("lc-{hex}")))
-                        .h(px(26.))
-                        .min_w(px(26.))
-                        .px(px(if hex.is_empty() { 8. } else { 0. }))
-                        .rounded(px(2.))
-                        .cursor_pointer()
-                        .border_2()
-                        .border_color(if on { t.accent } else { t.line })
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .text_size(px(11.5))
-                        .when(hex.is_empty(), |d| d.bg(t.seg_bg).text_color(t.text2).child(tr("Tự động")))
-                        .when(!hex.is_empty(), |d| d.bg(c((*v << 8) | 0xFF)))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.lcd_edit(move |c| {
-                                if let Some(w) = c.lcd.widgets.get_mut(i) {
-                                    w.color = hex.into();
-                                }
-                            });
-                            cx.notify();
-                        }))
-                })));
-            }
-            if w.kind == "media" {
-                props = props.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child(self.small_btn(t, "l-media", tr("Chọn ảnh / GIF…"), false).on_click(cx.listener(|this, _, _, cx| this.lcd_pick_media(cx))))
-                        .child(div().flex_1().min_w_0().text_size(px(11.5)).text_color(if media_err.is_empty() { t.muted } else { t.bad }).child(if media_err.is_empty() {
-                            lc.media.rsplit(['\\', '/']).next().unwrap_or("").to_string()
-                        } else {
-                            media_err.clone()
-                        })),
-                );
-            }
-            right = right.child(props);
-        }
-
-        // ---- cai dat chung
-        right = right
-            .child(div().h(px(1.)).bg(t.line))
-            .child(label(t, tr("Bộ màu")))
-            .child(div().flex().flex_wrap().gap(px(6.)).children(PALETTES.iter().map(|(k, name)| {
-                let k = *k;
-                let pal = crate::lcd_draw::palette(k);
-                let sw = |c3: [u8; 3]| div().size(px(10.)).bg(c(((c3[0] as u32) << 24) | ((c3[1] as u32) << 16) | ((c3[2] as u32) << 8) | 0xFF));
-                self.small_btn(t, SharedString::from(format!("lpal-{k}")), "", lc.palette == k)
-                    .flex()
-                    .items_center()
-                    .gap(px(4.))
-                    .child(sw(pal.accent))
-                    .child(sw(pal.cool))
-                    .child(div().ml(px(3.)).child(tr(name)))
+                    .justify_center()
+                    .rounded(px(2.))
+                    .cursor_pointer()
+                    .text_size(px(12.5))
+                    .when(tab == k, |d| d.bg(t.seg_on).text_color(t.seg_on_text).font_weight(FontWeight::SEMIBOLD))
+                    .when(tab != k, |d| d.text_color(t.text2).hover(|s| s.bg(t.panel2)))
+                    .child(name)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.lcd_edit(move |c| c.lcd.palette = k.into());
+                        this.lcd_tab = k;
                         cx.notify();
                     }))
-            })))
-            .child(label(t, tr("Độ sáng màn hình")))
-            .child(self.steps(t, "lcd-br", 10, (lc.brightness / 10).clamp(1, 10), |c, v| c.lcd.brightness = v * 10, cx))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .child(div().flex_1().child(tr("Xoay 180° (lắp block ngược)")))
-                    .child(self.toggle(t, "lcd-flip", lc.flip, |c| c.lcd.flip = !c.lcd.flip, cx)),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .child(
+            }),
+        );
+
+        let mut right = panel(t).id("lcd-side").flex_1().min_w_0().p(px(18.)).flex().flex_col().gap(px(10.)).overflow_y_scroll().child(tabs);
+
+        match tab {
+            // ---- thanh phan dang chon
+            0 => {
+                right = match sel {
+                    Some(i) => right.child(self.lcd_props(t, &ws[i], i, &lc.media, &media_err, cx)),
+                    None => right.child(
                         div()
-                            .flex_1()
+                            .py(px(30.))
                             .flex()
                             .flex_col()
-                            .child(tr("Chế độ tương thích"))
-                            .child(div().text_size(px(11.)).text_color(t.muted).child(tr("Bật nếu hình trên màn bị sọc hoặc lệch"))),
-                    )
-                    .child(self.toggle(t, "lcd-swap", lc.swap_wh, |c| c.lcd.swap_wh = !c.lcd.swap_wh, cx)),
-            );
-
-        // ---- tu xoay vong
-        let mut rot_items: Vec<(String, String)> = vec![("my".into(), tr("Bố cục đang sửa").to_string())];
-        rot_items.extend(lc.saved.iter().map(|s| (format!("s:{}", s.name), s.name.clone())));
-        rot_items.extend(PRESETS.iter().map(|(k, n)| (format!("p:{k}"), tr(n).to_string())));
-        right = right
-            .child(div().h(px(1.)).bg(t.line))
-            .child(label(t, tr("Tự xoay vòng các màn")))
-            .child(self.lcd_chips(t, "lrs", &[(0, tr("Tắt").into()), (10, "10 s".into()), (20, "20 s".into()), (30, "30 s".into()), (60, "60 s".into())], lc.rotate_secs, |c, v| c.lcd.rotate_secs = v, cx))
-            .when(lc.rotate_secs > 0, |d| {
-                d.child(div().text_size(px(11.)).text_color(t.muted).child(tr("Chọn từ 2 màn trở lên để xoay vòng:"))).child(div().flex().flex_wrap().gap(px(6.)).children(
-                    rot_items.into_iter().enumerate().map(|(i, (key, name))| {
-                        let on = lc.rotate.contains(&key);
-                        self.small_btn(t, SharedString::from(format!("lro-{i}")), &name, on).on_click(cx.listener(move |this, _, _, cx| {
-                            let key = key.clone();
-                            this.set(move |c| {
-                                if let Some(p) = c.lcd.rotate.iter().position(|k| *k == key) {
-                                    c.lcd.rotate.remove(p);
-                                } else {
-                                    c.lcd.rotate.push(key);
-                                }
-                            });
+                            .items_center()
+                            .gap(px(6.))
+                            .child(div().text_size(px(13.)).text_color(t.text2).child(tr("Chưa chọn thành phần nào")))
+                            .child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Bấm vào một ô trên màn xem trước hoặc trong danh sách lớp để chỉnh"))),
+                    ),
+                };
+            }
+            // ---- mau + bo cuc cua toi
+            1 => {
+                let thumbs = self.lcd_thumbs.as_ref().map(|(_, v)| v.clone()).unwrap_or_default();
+                let presets = div().flex().flex_wrap().gap(px(8.)).children(PRESETS.iter().enumerate().map(|(i, (k, name))| {
+                    let k = *k;
+                    div()
+                        .id(SharedString::from(format!("lp-{k}")))
+                        .flex()
+                        .flex_col()
+                        .gap(px(3.))
+                        .p(px(3.))
+                        .rounded(px(2.))
+                        .border_1()
+                        .border_color(t.line)
+                        .cursor_pointer()
+                        .hover(|s| s.border_color(t.accent).bg(t.panel2))
+                        .child(div().w(px(128.)).h(px(96.)).bg(rgba(0x000000ff)).when_some(thumbs.get(i).cloned(), |d, ri| d.child(img(ri).size_full())))
+                        .child(div().w(px(128.)).text_size(px(11.)).text_color(t.muted).overflow_hidden().child(tr(name)))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.lcd_sel = None;
+                            this.lcd_edit(move |c| c.lcd.widgets = crate::lcd_draw::preset(k));
                             cx.notify();
                         }))
-                    }),
-                ))
-            });
+                }));
+                let mylib = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(6.))
+                            .child(self.small_btn(t, "lsv-save", &format!("+ {}", tr("Lưu bố cục hiện tại")), false).on_click(cx.listener(|this, _, _, cx| {
+                                this.lcd_save_current();
+                                cx.notify();
+                            })))
+                            .child(self.small_btn(t, "lsv-exp", tr("Xuất file…"), false).on_click(cx.listener(|this, _, _, cx| this.lcd_export(cx))))
+                            .child(self.small_btn(t, "lsv-imp", tr("Mở file…"), false).on_click(cx.listener(|this, _, _, cx| this.lcd_import(cx)))),
+                    )
+                    .when(!self.lcd_msg.is_empty(), |d| d.child(div().text_size(px(11.)).text_color(t.muted).child(self.lcd_msg.clone())))
+                    .children(lc.saved.iter().enumerate().map(|(i, s)| {
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(self.lcd_text_field(t, &format!("lsn-{i}"), lcd_text::TextTarget::Saved(i), &s.name, "", cx).flex_1())
+                            .child(self.small_btn(t, SharedString::from(format!("lsv-o{i}")), tr("Mở"), false).on_click(cx.listener(move |this, _, _, cx| {
+                                this.lcd_text_commit();
+                                this.lcd_load_saved(i);
+                                cx.notify();
+                            })))
+                            .child(self.small_btn(t, SharedString::from(format!("lsv-d{i}")), "✕", false).text_color(t.bad).on_click(cx.listener(move |this, _, _, cx| {
+                                this.lcd_text = None;
+                                this.lcd_del_saved(i);
+                                cx.notify();
+                            })))
+                    }));
+                right = right
+                    .child(sec(t, tr("Bố cục của tôi")))
+                    .child(mylib)
+                    .child(sec(t, tr("Mẫu khởi đầu (thay bố cục hiện tại)")))
+                    .child(presets);
+            }
+            // ---- cai dat man
+            _ => {
+                right = right
+                    .child(sec(t, tr("Bộ màu")))
+                    .child(div().flex().flex_wrap().gap(px(6.)).children(PALETTES.iter().map(|(k, name)| {
+                        let k = *k;
+                        let pal = crate::lcd_draw::palette(k);
+                        let sw = |c3: [u8; 3]| div().size(px(10.)).bg(c(((c3[0] as u32) << 24) | ((c3[1] as u32) << 16) | ((c3[2] as u32) << 8) | 0xFF));
+                        self.small_btn(t, SharedString::from(format!("lpal-{k}")), "", lc.palette == k)
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .child(sw(pal.accent))
+                            .child(sw(pal.cool))
+                            .child(div().ml(px(3.)).child(tr(name)))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.lcd_edit(move |c| c.lcd.palette = k.into());
+                                cx.notify();
+                            }))
+                    })))
+                    .child(label(t, tr("Độ sáng màn hình")))
+                    .child(self.steps(t, "lcd-br", 10, (lc.brightness / 10).clamp(1, 10), |c, v| c.lcd.brightness = v * 10, cx))
+                    .child(div().flex().items_center().gap(px(10.)).child(div().flex_1().child(tr("Xoay 180° (lắp block ngược)"))).child(self.toggle(t, "lcd-flip", lc.flip, |c| c.lcd.flip = !c.lcd.flip, cx)))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(10.))
+                            .child(div().flex_1().flex().flex_col().child(tr("Chế độ tương thích")).child(div().text_size(px(11.)).text_color(t.muted).child(tr("Bật nếu hình trên màn bị sọc hoặc lệch"))))
+                            .child(self.toggle(t, "lcd-swap", lc.swap_wh, |c| c.lcd.swap_wh = !c.lcd.swap_wh, cx)),
+                    );
 
-        // ---- canh bao nong
-        right = right
-            .child(div().h(px(1.)).bg(t.line))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .child(div().flex_1().flex().flex_col().child(tr("Cảnh báo quá nóng")).child(div().text_size(px(11.)).text_color(t.muted).child(tr("Viền đỏ nhấp nháy và hiện nhiệt độ khi vượt ngưỡng"))))
-                    .child(self.toggle(t, "lcd-alert", lc.alert, |c| c.lcd.alert = !c.lcd.alert, cx)),
-            )
-            .when(lc.alert, |d| {
-                d.child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Ngưỡng CPU")))
-                    .child(self.lcd_chips(t, "lac", &[(80, "80°C".into()), (85, "85°C".into()), (90, "90°C".into()), (95, "95°C".into())], lc.alert_cpu, |c, v| c.lcd.alert_cpu = v, cx))
-                    .child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Ngưỡng GPU")))
-                    .child(self.lcd_chips(t, "lag", &[(75, "75°C".into()), (80, "80°C".into()), (85, "85°C".into()), (90, "90°C".into())], lc.alert_gpu, |c, v| c.lcd.alert_gpu = v, cx))
-            });
+                // ---- tu xoay vong
+                let mut rot_items: Vec<(String, String)> = vec![("my".into(), tr("Bố cục đang sửa").to_string())];
+                rot_items.extend(lc.saved.iter().map(|s| (format!("s:{}", s.name), s.name.clone())));
+                rot_items.extend(PRESETS.iter().map(|(k, n)| (format!("p:{k}"), tr(n).to_string())));
+                right = right
+                    .child(sec(t, tr("Tự xoay vòng các màn")))
+                    .child(self.lcd_chips(t, "lrs", &[(0, tr("Tắt").into()), (10, "10 s".into()), (20, "20 s".into()), (30, "30 s".into()), (60, "60 s".into())], lc.rotate_secs, |c, v| c.lcd.rotate_secs = v, cx))
+                    .when(lc.rotate_secs > 0, |d| {
+                        d.child(div().text_size(px(11.)).text_color(t.muted).child(tr("Chọn từ 2 màn trở lên để xoay vòng:"))).child(div().flex().flex_wrap().gap(px(6.)).children(
+                            rot_items.into_iter().enumerate().map(|(i, (key, name))| {
+                                let on = lc.rotate.contains(&key);
+                                self.small_btn(t, SharedString::from(format!("lro-{i}")), &name, on).on_click(cx.listener(move |this, _, _, cx| {
+                                    let key = key.clone();
+                                    this.set(move |c| {
+                                        if let Some(p) = c.lcd.rotate.iter().position(|k| *k == key) {
+                                            c.lcd.rotate.remove(p);
+                                        } else {
+                                            c.lcd.rotate.push(key);
+                                        }
+                                    });
+                                    cx.notify();
+                                }))
+                            }),
+                        ))
+                    });
 
-        // ---- lich tat man
-        right = right
-            .child(div().h(px(1.)).bg(t.line))
-            .child(label(t, tr("Tự tắt màn hình")))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .child(div().flex_1().child(tr("Khi khoá máy")))
-                    .child(self.toggle(t, "lcd-lock", lc.lock_off, |c| c.lcd.lock_off = !c.lcd.lock_off, cx)),
-            )
-            .child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Khi không dùng máy")))
-            .child(self.lcd_chips(t, "lid", &[(0, tr("Không").into()), (5, tf("{} phút", &[&5])), (10, tf("{} phút", &[&10])), (30, tf("{} phút", &[&30]))], lc.idle_off, |c, v| c.lcd.idle_off = v, cx))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .child(div().flex_1().child(tr("Ban đêm")))
-                    .child(self.toggle(t, "lcd-night", lc.night, |c| c.lcd.night = !c.lcd.night, cx)),
-            )
-            .when(lc.night, |d| {
-                d.child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Tắt từ")))
-                    .child(self.lcd_chips(t, "lnf", &[(21, "21:00".into()), (22, "22:00".into()), (23, "23:00".into()), (0, "0:00".into()), (1, "1:00".into())], lc.night_from, |c, v| c.lcd.night_from = v, cx))
-                    .child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Bật lại lúc")))
-                    .child(self.lcd_chips(t, "lnt", &[(5, "5:00".into()), (6, "6:00".into()), (7, "7:00".into()), (8, "8:00".into()), (9, "9:00".into())], lc.night_to, |c, v| c.lcd.night_to = v, cx))
-            });
+                // ---- canh bao nong
+                right = right
+                    .child(sec(t, tr("Cảnh báo quá nóng")))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(10.))
+                            .child(div().flex_1().text_size(px(12.)).text_color(t.muted).child(tr("Viền đỏ nhấp nháy và hiện nhiệt độ khi vượt ngưỡng")))
+                            .child(self.toggle(t, "lcd-alert", lc.alert, |c| c.lcd.alert = !c.lcd.alert, cx)),
+                    )
+                    .when(lc.alert, |d| {
+                        d.child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Ngưỡng CPU")))
+                            .child(self.lcd_chips(t, "lac", &[(80, "80°C".into()), (85, "85°C".into()), (90, "90°C".into()), (95, "95°C".into())], lc.alert_cpu, |c, v| c.lcd.alert_cpu = v, cx))
+                            .child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Ngưỡng GPU")))
+                            .child(self.lcd_chips(t, "lag", &[(75, "75°C".into()), (80, "80°C".into()), (85, "85°C".into()), (90, "90°C".into())], lc.alert_gpu, |c, v| c.lcd.alert_gpu = v, cx))
+                    });
+
+                // ---- lich tat man
+                right = right
+                    .child(sec(t, tr("Tự tắt màn hình")))
+                    .child(div().flex().items_center().gap(px(10.)).child(div().flex_1().child(tr("Khi khoá máy"))).child(self.toggle(t, "lcd-lock", lc.lock_off, |c| c.lcd.lock_off = !c.lcd.lock_off, cx)))
+                    .child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Khi không dùng máy")))
+                    .child(self.lcd_chips(t, "lid", &[(0, tr("Không").into()), (5, tf("{} phút", &[&5])), (10, tf("{} phút", &[&10])), (30, tf("{} phút", &[&30]))], lc.idle_off, |c, v| c.lcd.idle_off = v, cx))
+                    .child(div().flex().items_center().gap(px(10.)).child(div().flex_1().child(tr("Ban đêm"))).child(self.toggle(t, "lcd-night", lc.night, |c| c.lcd.night = !c.lcd.night, cx)))
+                    .when(lc.night, |d| {
+                        d.child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Tắt từ")))
+                            .child(self.lcd_chips(t, "lnf", &[(21, "21:00".into()), (22, "22:00".into()), (23, "23:00".into()), (0, "0:00".into()), (1, "1:00".into())], lc.night_from, |c, v| c.lcd.night_from = v, cx))
+                            .child(div().text_size(px(11.5)).text_color(t.muted).child(tr("Bật lại lúc")))
+                            .child(self.lcd_chips(t, "lnt", &[(5, "5:00".into()), (6, "6:00".into()), (7, "7:00".into()), (8, "8:00".into()), (9, "9:00".into())], lc.night_to, |c, v| c.lcd.night_to = v, cx))
+                    });
+            }
+        }
 
         div()
             .id("lcd-page")
@@ -1063,5 +924,304 @@ impl RgbApp {
             )
             .child(left)
             .child(right)
+    }
+}
+
+// ------------------------------------------------- bang thuoc tinh --
+/// Bang mau cho chu / thanh phan (rong = tu dong)
+const LCD_COLORS: [u32; 14] = [
+    0xFF7A1A, 0xFFB020, 0xFFE14D, 0x3DDC84, 0x2EE6C9, 0x35C4E6, 0x3D7BFF, 0x9B5CFF, 0xFF2BD6, 0xFF3B30, 0xECEEF2, 0x8A93A6, 0x3A4150, 0x000000,
+];
+
+/// Tieu de nhom: chu nho in hoa + vach ke
+fn sec(t: &Theme, s: &str) -> Div {
+    div()
+        .pt(px(6.))
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(div().font_family(DISPLAY).text_size(px(11.)).font_weight(FontWeight::BOLD).text_color(t.accent).child(s.to_uppercase()))
+        .child(div().flex_1().h(px(1.)).bg(t.line))
+}
+
+fn row_name(t: &Theme, s: &str) -> Div {
+    div().w(px(86.)).flex_none().text_size(px(12.)).text_color(t.text2).child(s.to_string())
+}
+
+impl RgbApp {
+    /// O so co nut tang / giam (gia tri doc lai tu cau hinh luc bam)
+    #[allow(clippy::too_many_arguments)]
+    fn lcd_num(
+        &self,
+        t: &Theme,
+        id: &str,
+        name: &str,
+        val: i32,
+        suffix: &str,
+        deltas: &[i32],
+        lo: i32,
+        hi: i32,
+        i: usize,
+        get: fn(&Widget) -> i32,
+        put: fn(&mut Widget, i32),
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let btn = |this: &Self, dl: i32, cx: &mut Context<Self>| {
+            let txt = if dl.abs() == 1 { if dl < 0 { "‹".to_string() } else { "›".to_string() } } else if dl < 0 { format!("−{}", -dl) } else { format!("+{dl}") };
+            this.small_btn(t, SharedString::from(format!("{id}{dl}")), &txt, false).px(px(7.)).on_click(cx.listener(move |this, _, _, cx| {
+                this.lcd_edit(move |c| {
+                    if let Some(w) = c.lcd.widgets.get_mut(i) {
+                        let v = (get(w) + dl).clamp(lo, hi);
+                        put(w, v);
+                    }
+                });
+                cx.notify();
+            }))
+        };
+        let mut r = div().flex().items_center().gap(px(4.)).child(row_name(t, name));
+        for &dl in deltas.iter().filter(|d| **d < 0) {
+            r = r.child(btn(self, dl, cx));
+        }
+        r = r.child(div().min_w(px(58.)).flex().justify_center().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).child(format!("{val}{suffix}")));
+        for &dl in deltas.iter().filter(|d| **d > 0) {
+            r = r.child(btn(self, dl, cx));
+        }
+        r
+    }
+
+    /// Cong tac bat / tat cho 1 thuoc tinh cua thanh phan (co ghi lich su)
+    fn lcd_flag(&self, t: &Theme, id: &'static str, name: &str, on: bool, i: usize, flip: fn(&mut Widget), cx: &mut Context<Self>) -> Div {
+        div().flex().items_center().gap(px(4.)).child(row_name(t, name)).child(
+            div()
+                .id(id)
+                .w(px(40.))
+                .h(px(22.))
+                .rounded(px(2.))
+                .p(px(3.))
+                .cursor_pointer()
+                .flex()
+                .when(on, |d| d.bg(t.accent).justify_end())
+                .when(!on, |d| d.bg(t.seg_bg))
+                .child(div().size(px(16.)).rounded(px(2.)).bg(c(0xFFFFFFFF)))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.lcd_edit(move |c| {
+                        if let Some(w) = c.lcd.widgets.get_mut(i) {
+                            flip(w);
+                        }
+                    });
+                    cx.notify();
+                })),
+        )
+    }
+
+    /// Hang chon mau: "Tu dong" + bang mau
+    #[allow(clippy::too_many_arguments)]
+    fn lcd_colors(&self, t: &Theme, id: &str, name: &str, auto: &str, cur: &str, i: usize, put: fn(&mut Widget, String), cx: &mut Context<Self>) -> Div {
+        let mut row = div().flex().flex_wrap().items_center().gap(px(5.));
+        row = row.child(self.lcd_color_cell(t, id, "auto", String::new(), auto, cur, i, put, cx));
+        for v in LCD_COLORS {
+            let hex = format!("#{v:06X}");
+            row = row.child(self.lcd_color_cell(t, id, &hex.clone(), hex, auto, cur, i, put, cx));
+        }
+        div().flex().items_start().gap(px(4.)).child(row_name(t, name).pt(px(3.))).child(row.flex_1())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn lcd_color_cell(&self, t: &Theme, id: &str, key: &str, hex: String, auto: &str, cur: &str, i: usize, put: fn(&mut Widget, String), cx: &mut Context<Self>) -> Stateful<Div> {
+        let on = cur.eq_ignore_ascii_case(&hex);
+        div()
+            .id(SharedString::from(format!("{id}-{key}")))
+            .h(px(22.))
+            .min_w(px(22.))
+            .rounded(px(2.))
+            .cursor_pointer()
+            .border_2()
+            .border_color(if on { t.text } else { t.line })
+            .when(hex.is_empty(), |d| d.px(px(8.)).flex().items_center().text_size(px(11.)).bg(t.seg_bg).text_color(t.text2).child(auto.to_string()))
+            .when(!hex.is_empty(), |d| d.bg(col(hex2rgb(&hex))))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                let h = hex.clone();
+                this.lcd_edit(move |c| {
+                    if let Some(w) = c.lcd.widgets.get_mut(i) {
+                        put(w, h);
+                    }
+                });
+                cx.notify();
+            }))
+    }
+
+    /// Toan bo thuoc tinh cua thanh phan dang chon, chia nhom
+    pub(super) fn lcd_props(&self, t: &Theme, w: &Widget, i: usize, media: &str, media_err: &str, cx: &mut Context<Self>) -> Div {
+        let kind = w.kind.as_str();
+        let num_kind = has_src(kind);
+        let text_kind = matches!(kind, "clock" | "date" | "info" | "text");
+        let mut p = div().flex().flex_col().gap(px(8.)).child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(div().font_family(DISPLAY).font_weight(FontWeight::BOLD).text_size(px(15.)).child(kind_name(kind).to_uppercase()))
+                .when(num_kind, |d| d.child(div().text_size(px(12.)).text_color(t.muted).child(src_name(&w.src)))),
+        );
+
+        // ---- vi tri & kich thuoc
+        let pos = [-10, -1, 1, 10];
+        p = p
+            .child(sec(t, tr("Vị trí & kích thước")))
+            .child(self.lcd_num(t, "lnx", "X", w.x, "", &pos, -(LW as i32), LW as i32, i, |w| w.x, |w, v| w.x = v, cx))
+            .child(self.lcd_num(t, "lny", "Y", w.y, "", &pos, -(LH as i32), LH as i32, i, |w| w.y, |w, v| w.y = v, cx))
+            .child(self.lcd_num(t, "lnw", tr("Rộng"), w.w, "", &pos, MIN_WH, LW as i32 * 2, i, |w| w.w, |w, v| w.w = v, cx))
+            .child(self.lcd_num(t, "lnh", tr("Cao"), w.h, "", &pos, MIN_WH, LH as i32 * 2, i, |w| w.h, |w, v| w.h = v, cx))
+            .child(div().flex().flex_wrap().gap(px(6.)).pl(px(90.)).children(
+                [("l-cx", "Giữa ngang", 0), ("l-cy", "Giữa dọc", 1), ("l-sq", "Vuông", 3), ("l-full", "Toàn màn hình", 2)].into_iter().map(|(id, name, k)| {
+                    self.small_btn(t, id, tr(name), false).on_click(cx.listener(move |this, _, _, cx| {
+                        this.lcd_edit(move |c| {
+                            if let Some(w) = c.lcd.widgets.get_mut(i) {
+                                match k {
+                                    0 => w.x = (LW as i32 - w.w) / 2,
+                                    1 => w.y = (LH as i32 - w.h) / 2,
+                                    3 => {
+                                        let s = w.w.min(w.h);
+                                        [w.w, w.h] = [s, s];
+                                    }
+                                    _ => [w.x, w.y, w.w, w.h] = [0, 0, LW as i32, LH as i32],
+                                }
+                            }
+                        });
+                        cx.notify();
+                    }))
+                }),
+            ));
+
+        // ---- noi dung: kieu, nguon so lieu, nhan
+        let sts = styles(kind);
+        let content = !sts.is_empty() || num_kind || kind == "text" || kind == "media";
+        if content {
+            p = p.child(sec(t, tr("Nội dung")));
+        }
+        if !sts.is_empty() {
+            let cur = if w.style.is_empty() { sts[0].0 } else { w.style.as_str() };
+            p = p.child(div().flex().items_start().gap(px(4.)).child(row_name(t, tr("Kiểu")).pt(px(5.))).child(div().flex_1().flex().flex_wrap().gap(px(6.)).children(sts.iter().map(|(k, name)| {
+                let k = *k;
+                self.small_btn(t, SharedString::from(format!("lst-{k}")), tr(name), cur == k).on_click(cx.listener(move |this, _, _, cx| {
+                    this.lcd_edit(move |c| {
+                        if let Some(w) = c.lcd.widgets.get_mut(i) {
+                            w.style = k.into();
+                        }
+                    });
+                    cx.notify();
+                }))
+            }))));
+        }
+        if num_kind {
+            let graph = kind == "graph";
+            let src_row = |this: &Self, id: &str, name: &str, cur: &str, with_auto: bool, put: fn(&mut Widget, String), cx: &mut Context<Self>| {
+                let mut items: Vec<(&'static str, &'static str)> = Vec::new();
+                if with_auto {
+                    items.push(("", "Tự động"));
+                }
+                items.extend(SOURCES.iter().filter(|(k, _)| !graph || has_hist(k)).copied());
+                div().flex().items_start().gap(px(4.)).child(row_name(t, name).pt(px(5.))).child(div().flex_1().flex().flex_wrap().gap(px(6.)).children(items.into_iter().map(|(k, nm)| {
+                    this.small_btn(t, SharedString::from(format!("{id}-{k}")), tr(nm), cur == k).on_click(cx.listener(move |this, _, _, cx| {
+                        this.lcd_edit(move |c| {
+                            if let Some(w) = c.lcd.widgets.get_mut(i) {
+                                put(w, k.to_string());
+                            }
+                        });
+                        cx.notify();
+                    }))
+                })))
+            };
+            p = p.child(src_row(self, "ls", tr("Số liệu"), &w.src, false, |w, v| w.src = v, cx));
+            if kind == "gauge" && w.style == "dual" {
+                p = p.child(src_row(self, "ls2", tr("Vòng trong"), &w.src2, true, |w, v| w.src2 = v, cx));
+            }
+        }
+        if kind == "graph" {
+            p = p.child(div().flex().items_center().gap(px(4.)).child(row_name(t, tr("Khoảng thời gian"))).child(div().flex().gap(px(6.)).children([60, 120, 300, 600].into_iter().map(|s| {
+                self.small_btn(t, SharedString::from(format!("lspan-{s}")), &tf("{} phút", &[&(s / 60)]), w.span == s).on_click(cx.listener(move |this, _, _, cx| {
+                    this.lcd_edit(move |c| {
+                        if let Some(w) = c.lcd.widgets.get_mut(i) {
+                            w.span = s;
+                        }
+                    });
+                    cx.notify();
+                }))
+            }))));
+        }
+        if num_kind || kind == "text" {
+            let ph = if kind == "text" { "RGBsync".to_string() } else { format!("{} ({})", tr("Mặc định"), crate::lcd_draw::src(&w.src).label) };
+            p = p.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(row_name(t, if kind == "text" { tr("Nội dung") } else { tr("Nhãn") }))
+                    .child(self.lcd_text_field(t, &format!("ltx-{i}"), lcd_text::TextTarget::Widget(i), &w.text, &ph, cx).flex_1()),
+            );
+        }
+        if kind == "media" {
+            p = p.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(self.small_btn(t, "l-media", tr("Chọn ảnh / GIF…"), false).on_click(cx.listener(|this, _, _, cx| this.lcd_pick_media(cx))))
+                    .child(div().flex_1().min_w_0().text_size(px(11.5)).text_color(if media_err.is_empty() { t.muted } else { t.bad }).child(if media_err.is_empty() {
+                        media.rsplit(['\\', '/']).next().unwrap_or("").to_string()
+                    } else {
+                        media_err.to_string()
+                    })),
+            );
+        }
+
+        // ---- chu: co, hien / an nhan, don vi
+        if num_kind || text_kind {
+            let sz = [-10, 10];
+            p = p.child(sec(t, tr("Chữ"))).child(
+                self.lcd_num(t, "lns", if num_kind { tr("Cỡ số") } else { tr("Cỡ chữ") }, if w.nsz <= 0 { 100 } else { w.nsz }, "%", &sz, 30, 300, i, |w| if w.nsz <= 0 { 100 } else { w.nsz }, |w, v| w.nsz = v, cx)
+                    .child(self.small_btn(t, "lns-r", "100%", false).ml(px(6.)).on_click(cx.listener(move |this, _, _, cx| {
+                        this.lcd_edit(move |c| {
+                            if let Some(w) = c.lcd.widgets.get_mut(i) {
+                                w.nsz = 100;
+                            }
+                        });
+                        cx.notify();
+                    }))),
+            );
+            if num_kind {
+                p = p
+                    .child(
+                        self.lcd_num(t, "lls", tr("Cỡ nhãn"), if w.lsz <= 0 { 100 } else { w.lsz }, "%", &sz, 30, 300, i, |w| if w.lsz <= 0 { 100 } else { w.lsz }, |w, v| w.lsz = v, cx)
+                            .child(self.small_btn(t, "lls-r", "100%", false).ml(px(6.)).on_click(cx.listener(move |this, _, _, cx| {
+                                this.lcd_edit(move |c| {
+                                    if let Some(w) = c.lcd.widgets.get_mut(i) {
+                                        w.lsz = 100;
+                                    }
+                                });
+                                cx.notify();
+                            }))),
+                    )
+                    .child(self.lcd_flag(t, "lfl", tr("Hiện nhãn"), !w.nolabel, i, |w| w.nolabel = !w.nolabel, cx))
+                    .child(self.lcd_flag(t, "lfu", tr("Hiện đơn vị"), !w.nounit, i, |w| w.nounit = !w.nounit, cx));
+            }
+        }
+
+        // ---- mau
+        if kind != "media" {
+            p = p.child(sec(t, tr("Màu")));
+            let main_name = if num_kind { tr("Màu vòng / thanh") } else { tr("Màu chính") };
+            let main_auto = if num_kind { tr("Theo nhiệt") } else { tr("Tự động") };
+            if !text_kind {
+                p = p.child(self.lcd_colors(t, "lcm", main_name, main_auto, &w.color, i, |w, v| w.color = v, cx));
+            }
+            if num_kind || text_kind {
+                p = p.child(self.lcd_colors(t, "lcn", if num_kind { tr("Màu số") } else { tr("Màu chữ") }, tr("Tự động"), &w.ncolor, i, |w, v| w.ncolor = v, cx));
+            }
+            if num_kind {
+                p = p.child(self.lcd_colors(t, "lcl", tr("Màu nhãn"), tr("Tự động"), &w.lcolor, i, |w, v| w.lcolor = v, cx));
+            }
+        }
+        p
     }
 }
