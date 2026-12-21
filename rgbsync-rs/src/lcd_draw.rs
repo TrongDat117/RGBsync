@@ -481,7 +481,7 @@ pub fn styles(kind: &str) -> &'static [(&'static str, &'static str)] {
             ("dual", "Vòng đôi"),
         ],
         "info" => &[("cpu", "CPU"), ("gpu", "GPU")],
-        "value" => &[("label", "Nhãn trên"), ("big", "Số lớn giữa"), ("hud", "Khung HUD")],
+        "value" => &[("label", "Nhãn trên"), ("big", "Số lớn giữa"), ("hud", "Khung HUD"), ("tile", "Ô màu")],
         "bar" => &[("seg", "Chia đoạn"), ("solid", "Liền"), ("grad", "Chuyển sắc"), ("vert", "Đứng")],
         "graph" => &[("area", "Vùng tô"), ("line", "Đường"), ("cols", "Cột")],
         "clock" => &[("hm", "Giờ:phút"), ("hms", "Có giây"), ("12h", "12 giờ"), ("analog", "Kim")],
@@ -623,18 +623,18 @@ fn gauge(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y
             }
         }
     }
-    let us = r * 0.2;
+    let us = r * 0.24;
     let uw = cv.text_w(s.unit, us, false);
     if st == "half" {
-        cv.text_fit(label, cx - r * 0.5, cy - r * 0.78, r, r * 0.18, p.accent, true, 1);
-        let ns = r * 0.48;
+        cv.text_fit(label, cx - r * 0.5, cy - r * 0.8, r, r * 0.2, p.accent, true, 1);
+        let ns = r * 0.52;
         let nw = cv.text_w(&num, ns, true);
         let nx = cx - (nw + 2.0 + uw) / 2.0;
         cv.text(&num, ns, nx, cy - ns * 1.02, p.text, true);
         cv.text(s.unit, us, nx + nw + 2.0, cy - ns * 1.02, col, false);
     } else {
-        cv.text_fit(label, cx - r * 0.5, cy - r * 0.55, r, r * 0.2, p.accent, true, 1);
-        let ns = r * 0.62;
+        cv.text_fit(label, cx - r * 0.5, cy - r * 0.6, r, r * 0.24, p.accent, true, 1);
+        let ns = r * 0.7;
         let nw = cv.text_w(&num, ns, true);
         let nx = cx - (nw + 2.0 + uw) / 2.0;
         cv.text(&num, ns, nx, cy - ns * 0.42, p.text, true);
@@ -707,7 +707,7 @@ fn graph(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y
     let col = wcolor(w, level_color(p, &s, v));
     let span = w.span.clamp(30, 600) as usize;
     let label = if w.text.is_empty() { s.label } else { w.text.as_str() };
-    let ts = (hh * 0.16).clamp(9.0, 18.0);
+    let ts = (hh * 0.17).clamp(12.0, 22.0);
     cv.text(label, ts, x, y, p.accent, true);
     let val = format!("{}{}", fmt(v, s.dec), s.unit);
     let vw = cv.text_w(&val, ts, true);
@@ -1078,16 +1078,18 @@ fn fx(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str) {
 }
 
 // ------------------------------------------------------------ mau san --
+// Man tan chi ~3.5" (320x240): moi mau toi da ~5 o, so chinh >= 60px,
+// nhan >= 14px, sat vien de tan dung dien tich.
 pub const PRESETS: [(&str, &str); 16] = [
     ("neon", "Neon đôi"),
     ("hero", "Số lớn"),
+    ("system", "Lưới 6 ô"),
+    ("dual", "Nửa vòng lớn"),
     ("dials", "Đồng hồ tốc độ"),
     ("rings", "Vòng đôi"),
     ("hud", "HUD chiến đấu"),
-    ("system", "Thẻ hệ thống"),
-    ("dual", "Đôi CPU · GPU"),
     ("single", "CPU lớn"),
-    ("panel", "Bảng 4 dòng"),
+    ("panel", "Bảng 3 dòng"),
     ("graphs", "Đồ thị"),
     ("aurora", "Cực quang"),
     ("analog", "Đồng hồ kim"),
@@ -1112,137 +1114,124 @@ pub fn preset(name: &str) -> Vec<Widget> {
     match name {
         "neon" => vec![
             full("gradient"),
-            ws(wd("gauge", 6, 34, 150, 150, "cpu_t"), "neon"),
-            ws(wd("gauge", 164, 34, 150, 150, "gpu_t"), "neon"),
-            wd("clock", 120, 6, 80, 24, ""),
-            ws(wd("bar", 18, 196, 132, 34, "cpu_l"), "grad"),
-            ws(wd("bar", 170, 196, 132, 34, "gpu_l"), "grad"),
+            ws(wd("gauge", 2, 2, 156, 156, "cpu_t"), "neon"),
+            ws(wd("gauge", 162, 2, 156, 156, "gpu_t"), "neon"),
+            ws(wd("bar", 12, 176, 138, 54, "cpu_l"), "grad"),
+            ws(wd("bar", 170, 176, 138, 54, "gpu_l"), "grad"),
         ],
         "hero" => vec![
             full("gradient"),
-            deco("corners", 6, 6, 308, 228),
-            ws(wd("value", 24, 22, 272, 146, "cpu_t"), "big"),
-            deco("line", 34, 172, 252, 8),
-            ws(wd("value", 34, 186, 112, 44, "gpu_t"), "label"),
-            ws(wd("value", 186, 186, 100, 44, "cpu_l"), "label"),
+            deco("corners", 2, 2, 316, 236),
+            ws(wd("value", 12, 8, 296, 164, "cpu_t"), "big"),
+            deco("line", 20, 172, 280, 8),
+            ws(wd("value", 22, 180, 128, 54, "gpu_t"), "label"),
+            ws(wd("value", 178, 180, 124, 54, "cpu_l"), "label"),
+        ],
+        // luoi 6 o phang to mau (bo cuc kieu "6 grid" pho bien tren man phu 3.5")
+        "system" => {
+            let srcs = ["cpu_t", "gpu_t", "disk_t", "cpu_l", "gpu_l", "ram_l"];
+            srcs.iter()
+                .enumerate()
+                .map(|(i, s)| {
+                    let (c, r) = (i as i32 % 3, i as i32 / 3);
+                    ws(wd("value", 2 + c * 106, 2 + r * 119, 104, 117, s), "tile")
+                })
+                .collect()
+        }
+        "dual" => vec![
+            deco("grid", 0, 0, 320, 240),
+            ws(wd("gauge", 10, 2, 300, 168, "cpu_t"), "half"),
+            deco("line", 12, 170, 296, 8),
+            ws(wd("value", 14, 180, 140, 56, "gpu_t"), "label"),
+            ws(wd("value", 170, 180, 140, 56, "cpu_l"), "label"),
         ],
         "dials" => vec![
-            wd("panel", 4, 4, 312, 232, ""),
-            ws(wd("gauge", 10, 14, 146, 146, "cpu_t"), "dial"),
-            ws(wd("gauge", 164, 14, 146, 146, "gpu_t"), "dial"),
-            ws(wd("info", 18, 168, 130, 18, ""), "cpu"),
-            ws(wd("info", 172, 168, 130, 18, ""), "gpu"),
-            ws(wd("bar", 18, 194, 132, 34, "cpu_l"), "solid"),
-            ws(wd("bar", 172, 194, 132, 34, "gpu_l"), "solid"),
+            ws(wd("gauge", 2, 2, 156, 156, "cpu_t"), "dial"),
+            ws(wd("gauge", 162, 2, 156, 156, "gpu_t"), "dial"),
+            ws(wd("bar", 12, 176, 138, 54, "cpu_l"), "solid"),
+            ws(wd("bar", 170, 176, 138, 54, "gpu_l"), "solid"),
         ],
         "rings" => vec![
             deco("grid", 0, 0, 320, 240),
-            ws(wd("gauge", 12, 32, 140, 140, "cpu_t"), "dual"),
-            ws(wd("gauge", 168, 32, 140, 140, "gpu_t"), "dual"),
-            ws(wd("clock", 104, 4, 112, 26, ""), "hms"),
-            ws(wd("info", 16, 178, 132, 16, ""), "cpu"),
-            ws(wd("info", 172, 178, 132, 16, ""), "gpu"),
-            ws(wd("bar", 16, 200, 288, 32, "ram_l"), "seg"),
+            ws(wd("gauge", 2, 2, 156, 156, "cpu_t"), "dual"),
+            ws(wd("gauge", 162, 2, 156, 156, "gpu_t"), "dual"),
+            ws(wd("bar", 12, 176, 296, 54, "ram_l"), "seg"),
         ],
         "hud" => vec![
             deco("grid", 0, 0, 320, 240),
-            ws(wd("value", 12, 12, 144, 96, "cpu_t"), "hud"),
-            ws(wd("value", 164, 12, 144, 96, "gpu_t"), "hud"),
-            ws(wd("value", 12, 116, 94, 62, "cpu_l"), "hud"),
-            ws(wd("value", 113, 116, 94, 62, "gpu_l"), "hud"),
-            ws(wd("value", 214, 116, 94, 62, "ram_l"), "hud"),
-            ws(wd("graph", 14, 186, 292, 48, "cpu_t"), "line"),
+            ws(wd("value", 4, 4, 154, 124, "cpu_t"), "hud"),
+            ws(wd("value", 162, 4, 154, 124, "gpu_t"), "hud"),
+            ws(wd("value", 4, 134, 100, 102, "cpu_l"), "hud"),
+            ws(wd("value", 110, 134, 100, 102, "gpu_l"), "hud"),
+            ws(wd("value", 216, 134, 100, 102, "ram_l"), "hud"),
             deco("scan", 0, 0, 320, 240),
         ],
-        "system" => vec![
-            wd("panel", 4, 4, 312, 232, ""),
-            ws(wd("info", 16, 14, 190, 18, ""), "cpu"),
-            wd("clock", 236, 10, 70, 24, ""),
-            wd("value", 16, 38, 96, 56, "cpu_t"),
-            ws(wd("bar", 124, 48, 182, 38, "cpu_l"), "grad"),
-            deco("line", 16, 98, 290, 6),
-            ws(wd("info", 16, 110, 190, 18, ""), "gpu"),
-            wd("value", 16, 134, 96, 56, "gpu_t"),
-            ws(wd("bar", 124, 144, 182, 38, "gpu_l"), "grad"),
-            deco("line", 16, 194, 290, 6),
-            ws(wd("bar", 16, 204, 136, 28, "ram_l"), "seg"),
-            ws(wd("bar", 170, 204, 136, 28, "disk_t"), "seg"),
-        ],
         "single" => vec![
-            wd("panel", 4, 4, 312, 232, ""),
-            ws(wd("gauge", 70, 18, 180, 180, "cpu_t"), "seg"),
-            wd("value", 16, 18, 70, 48, "cpu_l"),
-            wd("value", 234, 18, 74, 48, "cpu_clk"),
-            wd("bar", 16, 200, 136, 28, "ram_l"),
-            wd("bar", 168, 200, 136, 28, "gpu_t"),
+            wd("panel", 0, 0, 320, 240, ""),
+            ws(wd("gauge", 42, 4, 236, 236, "cpu_t"), "seg"),
+            wd("value", 8, 176, 80, 58, "cpu_l"),
+            wd("value", 236, 176, 80, 58, "cpu_clk"),
         ],
         "panel" => {
-            let mut v = vec![wd("panel", 4, 4, 312, 232, "")];
-            for (i, s) in ["cpu_t", "gpu_t", "ram_l", "disk_t"].iter().enumerate() {
-                let y = 14 + i as i32 * 55;
-                v.push(wd("value", 16, y, 96, 46, s));
-                let b = match *s {
-                    "cpu_t" => "cpu_l",
-                    "gpu_t" => "gpu_l",
-                    "disk_t" => "pump",
-                    x => x,
-                };
-                v.push(wd("bar", 124, y + 6, 180, 36, b));
+            let mut v = vec![wd("panel", 0, 0, 320, 240, "")];
+            for (i, (s, b)) in [("cpu_t", "cpu_l"), ("gpu_t", "gpu_l"), ("disk_t", "pump")].iter().enumerate() {
+                let y = 8 + i as i32 * 78;
+                v.push(wd("value", 12, y, 118, 70, s));
+                v.push(wd("bar", 140, y + 10, 168, 54, b));
             }
             v
         }
         "graphs" => vec![
-            wd("panel", 4, 4, 312, 232, ""),
-            wd("graph", 16, 14, 288, 100, "cpu_t"),
-            wd("graph", 16, 124, 288, 100, "gpu_t"),
+            wd("panel", 0, 0, 320, 240, ""),
+            wd("graph", 12, 8, 296, 108, "cpu_t"),
+            wd("graph", 12, 124, 296, 108, "gpu_t"),
         ],
         "aurora" => vec![
             full("aurora"),
-            ws(wd("clock", 20, 22, 280, 92, ""), "hms"),
-            wd("date", 20, 116, 280, 24, ""),
-            ws(wd("value", 30, 162, 120, 64, "cpu_t"), "big"),
-            ws(wd("value", 170, 162, 120, 64, "gpu_t"), "big"),
+            ws(wd("clock", 8, 8, 304, 104, ""), "hms"),
+            wd("date", 8, 112, 304, 30, ""),
+            ws(wd("value", 14, 150, 140, 86, "cpu_t"), "big"),
+            ws(wd("value", 166, 150, 140, 86, "gpu_t"), "big"),
         ],
         "analog" => vec![
-            wd("panel", 4, 4, 312, 232, ""),
-            ws(wd("clock", 12, 12, 216, 216, ""), "analog"),
-            wd("date", 234, 16, 76, 22, ""),
-            ws(wd("value", 234, 52, 76, 80, "cpu_t"), "big"),
-            ws(wd("value", 234, 142, 76, 80, "gpu_t"), "big"),
+            wd("panel", 0, 0, 320, 240, ""),
+            ws(wd("clock", 4, 4, 232, 232, ""), "analog"),
+            wd("date", 238, 8, 80, 24, ""),
+            ws(wd("value", 238, 38, 80, 96, "cpu_t"), "big"),
+            ws(wd("value", 238, 138, 80, 96, "gpu_t"), "big"),
         ],
         "radar" => vec![
             full("radar"),
-            ws(wd("value", 6, 6, 92, 64, "cpu_t"), "hud"),
-            ws(wd("value", 222, 6, 92, 64, "gpu_t"), "hud"),
-            wd("clock", 8, 206, 86, 28, ""),
-            wd("date", 226, 210, 88, 20, ""),
+            ws(wd("value", 2, 2, 118, 92, "cpu_t"), "hud"),
+            ws(wd("value", 200, 2, 118, 92, "gpu_t"), "hud"),
+            wd("clock", 6, 188, 124, 48, ""),
+            wd("date", 194, 198, 120, 30, ""),
         ],
         "embers" => vec![
             full("embers"),
-            ws(wd("gauge", 75, 12, 170, 170, "cpu_t"), "neon"),
-            ws(wd("value", 20, 186, 120, 46, "gpu_t"), "label"),
-            ws(wd("value", 190, 186, 110, 46, "cpu_l"), "label"),
+            ws(wd("gauge", 56, 0, 208, 208, "cpu_t"), "neon"),
+            ws(wd("value", 8, 182, 100, 54, "gpu_t"), "label"),
+            ws(wd("value", 214, 182, 100, 54, "cpu_l"), "label"),
         ],
         "matrix" => vec![
             full("matrix"),
-            wd("panel", 26, 52, 268, 136, ""),
-            ws(wd("gauge", 38, 62, 116, 116, "cpu_t"), "ring"),
-            ws(wd("gauge", 166, 62, 116, 116, "gpu_t"), "ring"),
+            wd("panel", 4, 34, 312, 172, ""),
+            ws(wd("gauge", 12, 42, 146, 156, "cpu_t"), "ring"),
+            ws(wd("gauge", 162, 42, 146, 156, "gpu_t"), "ring"),
         ],
         "media" => vec![
             wd("media", 0, 0, 320, 240, ""),
-            wd("panel", 4, 172, 312, 64, ""),
-            wd("value", 18, 180, 100, 50, "cpu_t"),
-            wd("value", 128, 180, 100, 50, "gpu_t"),
-            wd("clock", 236, 186, 70, 34, ""),
+            wd("panel", 0, 168, 320, 72, ""),
+            wd("value", 12, 174, 104, 60, "cpu_t"),
+            wd("value", 122, 174, 104, 60, "gpu_t"),
+            wd("clock", 230, 184, 82, 44, ""),
         ],
         _ => vec![
-            wd("panel", 4, 4, 312, 232, ""),
-            wd("gauge", 12, 34, 140, 140, "cpu_t"),
-            wd("gauge", 168, 34, 140, 140, "gpu_t"),
-            wd("clock", 104, 8, 112, 26, ""),
-            wd("bar", 18, 184, 130, 44, "cpu_l"),
-            wd("bar", 172, 184, 130, 44, "gpu_l"),
+            wd("panel", 0, 0, 320, 240, ""),
+            wd("gauge", 2, 2, 156, 156, "cpu_t"),
+            wd("gauge", 162, 2, 156, 156, "gpu_t"),
+            wd("bar", 12, 176, 138, 54, "cpu_l"),
+            wd("bar", 170, 176, 138, 54, "gpu_l"),
         ],
     }
 }
@@ -1339,6 +1328,18 @@ fn value(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y
             cv.text(s.unit, us, nx + nw + 4.0, ny, col, false);
             cv.rect((x + ww / 2.0 - ww * 0.12) as i32, (y + hh - 3.0) as i32, (ww * 0.24) as i32, 2, col, 1.0);
         }
+        "tile" => {
+            // o phang to mau theo muc nhiet / tai, so trang to giua
+            cv.rect(w.x, w.y, w.w, w.h, mix(p.bg, col, 0.3), 1.0);
+            cv.rect(w.x, w.y, w.w, 3, col, 1.0);
+            let pad = (ww.min(hh) * 0.08).max(6.0);
+            let ls = (hh * 0.16).clamp(12.0, 22.0);
+            cv.text(label, ls, x + pad, y + pad, p.text, true);
+            let uw = cv.text_w(s.unit, ls, true);
+            cv.text(s.unit, ls, x + ww - pad - uw, y + pad, mix(col, p.text, 0.35), true);
+            let top = y + pad + ls * 1.2;
+            cv.text_fit(&num, x + pad, top, ww - pad * 2.0, y + hh - pad * 0.6 - top, p.text, true, 1);
+        }
         "hud" => {
             let l = (ww.min(hh) * 0.22).clamp(6.0, 18.0) as i32;
             let (x0, y0, x1, y1) = (w.x, w.y, w.x + w.w - 2, w.y + w.h - 2);
@@ -1409,9 +1410,9 @@ fn gauge2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, 
                 cv.circle(cx + ae.cos() * rr, cy + ae.sin() * rr, th * 0.45, [255, 255, 255], 0.95);
             }
             cv.arc(cx, cy, rr - th * 1.6, 1.0, a0, a0 + sweep, p.seam, 0.8);
-            let ns = r * 0.62;
-            center_num(cv, ns, cy - ns * 0.52, p.text, col);
-            cv.text_fit(label, cx - r * 0.45, cy + ns * 0.5, r * 0.9, r * 0.17, p.muted, true, 1);
+            let ns = r * 0.68;
+            center_num(cv, ns, cy - ns * 0.55, p.text, col);
+            cv.text_fit(label, cx - r * 0.45, cy + ns * 0.5, r * 0.9, r * 0.22, p.muted, true, 1);
         }
         "dial" => {
             let (a0, sweep) = (0.75 * PI, 1.5 * PI);
@@ -1433,7 +1434,7 @@ fn gauge2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, 
                 if major {
                     let lv = s.max * i as f32 / 50.0;
                     let t = if s.dec > 0 { format!("{lv:.0}") } else { format!("{}", lv as i32) };
-                    let ts = (r * 0.12).max(7.0);
+                    let ts = (r * 0.15).max(10.0);
                     let tw = cv.text_w(&t, ts, false);
                     let rt = r * 0.58;
                     cv.text(&t, ts, cx + a.cos() * rt - tw / 2.0, cy + a.sin() * rt - ts * 0.36, p.muted, false);
@@ -1444,9 +1445,9 @@ fn gauge2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, 
             cv.line(cx - an.cos() * r * 0.14, cy - an.sin() * r * 0.14, cx + an.cos() * r * 0.8, cy + an.sin() * r * 0.8, (r * 0.04).max(2.0), wcolor(w, p.accent), 1.0);
             cv.circle(cx, cy, (r * 0.09).max(3.0), p.seam, 1.0);
             cv.circle(cx, cy, (r * 0.05).max(2.0), wcolor(w, p.accent), 1.0);
-            let ns = r * 0.26;
-            center_num(cv, ns, cy + r * 0.24, p.text, col);
-            cv.text_fit(label, cx - r * 0.3, cy + r * 0.56, r * 0.6, r * 0.14, p.accent, true, 1);
+            let ns = r * 0.4;
+            center_num(cv, ns, cy + r * 0.16, p.text, col);
+            cv.text_fit(label, cx - r * 0.3, cy + r * 0.6, r * 0.6, r * 0.18, p.accent, true, 1);
         }
         _ => {
             // vong doi: ngoai = nguon chinh, trong = nguon phu
@@ -1467,11 +1468,11 @@ fn gauge2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, 
             if f2 > 0.0 {
                 cv.arc(cx, cy, r2, th * 0.7, a0, a0 + 2.0 * PI * f2, mix(c2, p.text, 0.25), 0.9);
             }
-            cv.text_fit(label, cx - r * 0.4, cy - r * 0.52, r * 0.8, r * 0.16, p.accent, true, 1);
-            let ns = r * 0.5;
+            cv.text_fit(label, cx - r * 0.4, cy - r * 0.56, r * 0.8, r * 0.2, p.accent, true, 1);
+            let ns = r * 0.56;
             center_num(cv, ns, cy - ns * 0.45, p.text, col);
             let sub = format!("{} {}{}", s2.label, fmt(v2, s2.dec), s2.unit);
-            cv.text_fit(&sub, cx - r * 0.45, cy + r * 0.3, r * 0.9, r * 0.15, p.muted, true, 1);
+            cv.text_fit(&sub, cx - r * 0.5, cy + r * 0.3, r, r * 0.18, p.muted, true, 1);
         }
     }
 }
