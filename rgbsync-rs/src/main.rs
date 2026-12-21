@@ -88,6 +88,10 @@ fn main() {
         let _ = sys::single_instance("quit");
         return;
     }
+    // da co ban dang chay (thuong la ban nen o khay): bao no hien cua so, khong hoi UAC
+    if !tray_only && sys::signal_existing("show") {
+        return;
+    }
     // can Admin cho PawnIO (RAM, nhiet CPU)
     if !sys::is_elevated() && !args.iter().any(|a| a == "--no-admin") && sys::relaunch_elevated() {
         return;

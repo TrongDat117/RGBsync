@@ -83,6 +83,16 @@ pub enum Instance {
     Other,
 }
 
+/// Gui lenh cho ban dang chay (neu co). true = da co ban khac nhan lenh.
+pub fn signal_existing(msg: &str) -> bool {
+    use std::io::Write;
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], PORT));
+    match std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(300)) {
+        Ok(mut s) => s.write_all(msg.as_bytes()).is_ok(),
+        Err(_) => false,
+    }
+}
+
 pub fn single_instance(msg: &str) -> Instance {
     use std::io::Write;
     match std::net::TcpListener::bind(("127.0.0.1", PORT)) {
