@@ -105,3 +105,55 @@ pub fn single_instance(msg: &str) -> Instance {
         }
     }
 }
+
+/// Phong da cai doc tu registry (may + rieng tai khoan): (ten hien thi, tep hoac duong dan day du)
+pub fn registry_fonts() -> Vec<(String, String)> {
+    use windows::Win32::System::Registry::*;
+    use windows::core::w;
+    let mut out = Vec::new();
+    for root in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
+        let mut key = HKEY::default();
+        // SAFETY: khoa chi doc, dong lai o cuoi
+        unsafe {
+            if RegOpenKeyExW(root, w!("Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts"), None, KEY_READ, &mut key).is_err() {
+                continue;
+            }
+            let mut i = 0u32;
+            loop {
+                let mut name = [0u16; 512];
+                let mut nlen = name.len() as u32;
+                let mut data = [0u8; 2048];
+                let mut dlen = data.len() as u32;
+                let mut ty = 0u32;
+                let r = RegEnumValueW(
+                    key,
+                    i,
+                    Some(windows::core::PWSTR(name.as_mut_ptr())),
+                    &mut nlen,
+                    None,
+                    Some(&mut ty as *mut u32),
+                    Some(data.as_mut_ptr()),
+                    Some(&mut dlen),
+                );
+                if r.is_err() {
+                    break;
+                }
+                i += 1;
+                if ty != REG_SZ.0 && ty != REG_EXPAND_SZ.0 {
+                    continue;
+                }
+                let n = String::from_utf16_lossy(&name[..nlen as usize]);
+                let wide: Vec<u16> = data[..dlen as usize].as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).take_while(|c| *c != 0).collect();
+                let mut v = String::from_utf16_lossy(&wide);
+                if v.contains('%') {
+                    for (k, val) in std::env::vars() {
+                        v = v.replace(&format!("%{k}%"), &val);
+                    }
+                }
+                out.push((n, v));
+            }
+            let _ = RegCloseKey(key);
+        }
+    }
+    out
+}

@@ -153,6 +153,14 @@ pub struct Widget {
     pub lcolor: String,
     pub nolabel: bool,
     pub nounit: bool,
+    /// goc xoay (do, theo chieu kim dong ho, quanh tam o)
+    pub rot: i32,
+    /// phong chu (khoa trong lcd_draw::FONTS); rong = Chakra Petch
+    pub font: String,
+    /// do dam chu: "" = mac dinh (so dam, nhan vua), "bold" = dam het, "regular" = thuong het, "light" = manh het
+    pub weight: String,
+    /// chu nghieng
+    pub italic: bool,
 }
 impl Default for Widget {
     fn default() -> Self {
@@ -174,6 +182,10 @@ impl Default for Widget {
             lcolor: String::new(),
             nolabel: false,
             nounit: false,
+            rot: 0,
+            font: String::new(),
+            weight: String::new(),
+            italic: false,
         }
     }
 }

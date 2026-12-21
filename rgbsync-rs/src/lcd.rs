@@ -439,6 +439,94 @@ pub fn dev_png(a: &[String]) {
             w("value", 76, 84, 80, 72, "cpu_t", ""),
             w("value", 170, 84, 80, 72, "gpu_t", ""),
         ],
+        // moi phong chu: 1 dong so + chu Viet
+        // phong da cai: chi cac ho co ten bat dau bang --font <tien to>
+        "qa:sysfonts" => crate::lcd_draw::installed_fonts()
+            .iter()
+            .filter(|f| opt("--font").is_none_or(|p| f.0.starts_with(&p)))
+            .take(14)
+            .enumerate()
+            .map(|(i, f)| Widget {
+                font: format!("sys:{}", f.0),
+                text: format!("{} 12:45 58°C", f.0),
+                ..w("text", 4 + (i as i32 % 2) * 160, 2 + (i as i32 / 2) * 34, 156, 32, "", "")
+            })
+            .collect(),
+        // dam / thuong / nghieng
+        "qa:style" => [("", false), ("bold", false), ("regular", false), ("light", false), ("", true), ("light", true)]
+            .iter()
+            .enumerate()
+            .map(|(i, (wt, it))| Widget {
+                weight: wt.to_string(),
+                italic: *it,
+                ..w("value", 4 + (i as i32 % 3) * 106, 4 + (i as i32 / 3) * 118, 102, 112, "cpu_t", "label")
+            })
+            .collect(),
+        "qa:dseg" => vec![
+            w("panel", 0, 0, 320, 240, "", ""),
+            Widget { font: "sys:DSEG7 Classic".into(), ..w("clock", 8, 6, 304, 96, "", "hm") },
+            Widget { font: "sys:DSEG7 Classic".into(), ..w("value", 6, 110, 150, 126, "cpu_t", "big") },
+            Widget { font: "sys:DSEG7 Classic".into(), ..w("value", 164, 110, 150, 126, "gpu_t", "big") },
+        ],
+        "qa:fonts" => crate::lcd_draw::FONTS
+            .iter()
+            .enumerate()
+            .map(|(i, f)| Widget {
+                font: f.0.into(),
+                text: format!("{} 58°C Đạt", f.1),
+                ..w("text", 4 + (i as i32 % 2) * 160, 2 + (i as i32 / 2) * 34, 156, 32, "", "")
+            })
+            .collect(),
+        // xoay: anh, vong do, so, thanh
+        "qa:rot" => vec![
+            w("panel", 0, 0, 320, 240, "", ""),
+            Widget { rot: 20, ..w("media", 10, 10, 150, 110, "", "cover") },
+            Widget { rot: -30, ..w("gauge", 170, 6, 140, 130, "cpu_t", "arc") },
+            Widget { rot: 90, ..w("value", 30, 130, 110, 100, "gpu_t", "hud") },
+            Widget { rot: -12, ..w("bar", 150, 168, 160, 50, "cpu_l", "seg") },
+        ],
+        "qa:gauge2" => vec![
+            w("gauge", 6, 4, 150, 112, "cpu_t", "bars"),
+            w("gauge", 164, 4, 150, 112, "gpu_l", "donut"),
+            w("gauge", 6, 124, 150, 112, "cpu_l", "thin"),
+            w("gauge", 164, 124, 150, 112, "gpu_t", "speedo"),
+        ],
+        "qa:value2" => vec![
+            w("value", 6, 6, 150, 110, "cpu_t", "glow"),
+            w("value", 164, 6, 150, 110, "gpu_t", "badge"),
+            w("value", 6, 130, 308, 34, "cpu_l", "row"),
+            w("value", 6, 172, 150, 62, "gpu_l", "minimal"),
+            w("bar", 164, 176, 150, 54, "ram_l", "battery"),
+        ],
+        "qa:bar2" => vec![
+            w("bar", 12, 12, 296, 44, "cpu_l", "pill"),
+            w("bar", 12, 70, 296, 44, "gpu_l", "dots"),
+            w("bar", 12, 128, 296, 44, "ram_l", "thin"),
+            w("bar", 12, 186, 296, 46, "gpu_t", "battery"),
+        ],
+        "qa:graph2" => {
+            vec![w("graph", 10, 6, 300, 72, "cpu_t", "step"), w("graph", 10, 84, 300, 72, "gpu_l", "dots"), w("graph", 10, 162, 300, 72, "cpu_l", "glow")]
+        }
+        "qa:clock2" => vec![
+            w("clock", 6, 6, 90, 120, "", "stack"),
+            w("clock", 100, 6, 120, 120, "", "ring"),
+            w("clock", 224, 20, 92, 90, "", "full"),
+            w("date", 6, 134, 140, 24, "", "long"),
+            w("date", 6, 164, 140, 30, "", "num"),
+            w("date", 6, 200, 140, 26, "", "short"),
+            w("date", 236, 130, 78, 104, "", "cal"),
+            w("clock", 154, 140, 76, 50, "", "hm"),
+        ],
+        "qa:text2" => vec![
+            w("panel", 4, 4, 152, 70, "", "round"),
+            w("panel", 164, 4, 152, 70, "", "glass"),
+            w("panel", 4, 80, 152, 70, "", "outline"),
+            w("panel", 164, 80, 152, 70, "", "solid"),
+            Widget { text: "AORUS".into(), ..w("text", 4, 158, 152, 36, "", "box") },
+            Widget { text: "AORUS".into(), ..w("text", 164, 158, 152, 36, "", "glow") },
+            Widget { text: "RTX 5060".into(), ..w("text", 4, 202, 110, 32, "", "tag") },
+            Widget { text: "Chữ chạy ngang màn hình".into(), ..w("text", 122, 202, 194, 32, "", "ticker") },
+        ],
         n if n.starts_with("qa:deco:") => {
             vec![w("deco", 0, 0, 320, 240, "", &n[8..]), w("deco", 60, 20, 200, 200, "", "spin"), w("deco", 20, 200, 280, 10, "", "line")]
         }

@@ -6,13 +6,265 @@
 use crate::config::{Widget, hex2rgb};
 use crate::lcd::{H, W};
 use crate::sensors::Sample;
-use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
+use ab_glyph::{Font, FontRef, GlyphId, PxScale, ScaleFont, VariableFont};
+use std::cell::Cell;
 use std::f32::consts::PI;
 use std::sync::OnceLock;
 
 const FONT_BOLD: &[u8] = include_bytes!("../assets/fonts/ChakraPetch-Bold.ttf");
 const FONT_SEMI: &[u8] = include_bytes!("../assets/fonts/ChakraPetch-SemiBold.ttf");
+const FONT_REG: &[u8] = include_bytes!("../assets/fonts/ChakraPetch-Regular.ttf");
+const FONT_LIGHT: &[u8] = include_bytes!("../assets/fonts/ChakraPetch-Light.ttf");
 
+/// Phong chon duoc: (khoa, ten, tep dam, tep vua) trong C:\Windows\Fonts. Tep "@wght" = phong bien thien,
+/// lay do dam 700 / 600 tu cung 1 tep. Khong co tren may thi quay ve Chakra Petch.
+pub const FONTS: [(&str, &str, &str, &str); 13] = [
+    ("", "Chakra Petch", "", ""),
+    ("bahn", "Bahnschrift", "bahnschrift.ttf@wght", "bahnschrift.ttf@wght"),
+    ("segoe", "Segoe UI", "segoeuib.ttf", "seguisb.ttf"),
+    ("segoebl", "Segoe UI Black", "seguibl.ttf", "segoeuib.ttf"),
+    ("arialblk", "Arial Black", "ariblk.ttf", "arialbd.ttf"),
+    ("impact", "Impact", "impact.ttf", "impact.ttf"),
+    ("verdana", "Verdana", "verdanab.ttf", "verdana.ttf"),
+    ("tahoma", "Tahoma", "tahomabd.ttf", "tahoma.ttf"),
+    ("trebuc", "Trebuchet", "trebucbd.ttf", "trebuc.ttf"),
+    ("georgia", "Georgia", "georgiab.ttf", "georgia.ttf"),
+    ("consolas", "Consolas", "consolab.ttf", "consola.ttf"),
+    ("cascadia", "Cascadia Code", "CascadiaCode.ttf@wght", "CascadiaCode.ttf@wght"),
+    ("comic", "Comic Sans", "comicbd.ttf", "comic.ttf"),
+];
+
+type FontPair = (FontRef<'static>, FontRef<'static>);
+
+thread_local! {
+    /// phong cua thanh phan dang ve (None = Chakra Petch)
+    static CUR_FONT: Cell<Option<&'static FontPair>> = const { Cell::new(None) };
+    /// phong 7 doan (chi ve dep so): chu cai lay tu phong nay (DSEG14), None = Chakra Petch
+    static CUR_LETTERS: Cell<Option<Option<&'static FontPair>>> = const { Cell::new(None) };
+    /// kieu chu cua thanh phan dang ve: (0 mac dinh / 1 dam het / 2 thuong het, nghieng)
+    static CUR_STYLE: Cell<(u8, bool)> = const { Cell::new((0, false)) };
+    /// do dac cua chu dang ve (quang sang)
+    static TEXT_A: Cell<f32> = const { Cell::new(1.0) };
+    /// vung cat [x0, y0, x1, y1) khi ve (chu chay)
+    static CLIP: Cell<Option<[i32; 4]>> = const { Cell::new(None) };
+}
+
+fn win_fonts_dir() -> std::path::PathBuf {
+    std::env::var("WINDIR").map(|w| std::path::PathBuf::from(w).join("Fonts")).unwrap_or_else(|_| "C:\\Windows\\Fonts".into())
+}
+
+/// Nap 1 tep phong; "@wght" o cuoi = phong bien thien, dat do dam `wght` (phong thuong thi bo qua)
+fn load_font(spec: &str, wght: f32) -> Option<FontRef<'static>> {
+    let (file, var) = match spec.strip_suffix("@wght") {
+        Some(f) => (f, true),
+        None => (spec, false),
+    };
+    let path = std::path::Path::new(file);
+    let path = if path.is_absolute() { path.to_path_buf() } else { win_fonts_dir().join(file) };
+    let data: &'static [u8] = Box::leak(std::fs::read(path).ok()?.into_boxed_slice());
+    let mut f = FontRef::try_from_slice(data).ok()?;
+    if var {
+        f.set_variation(b"wght", wght);
+    }
+    Some(f)
+}
+
+/// Cap phong (dam, vua) theo khoa: khoa trong FONTS hoac "sys:<ho phong da cai>". Nap 1 lan, giu mai.
+fn font_pair(key: &str) -> Option<&'static FontPair> {
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    static CACHE: OnceLock<Mutex<HashMap<String, Option<&'static FontPair>>>> = OnceLock::new();
+    if key.is_empty() {
+        return None;
+    }
+    let mut m = CACHE.get_or_init(Default::default).lock().ok()?;
+    if let Some(v) = m.get(key) {
+        return *v;
+    }
+    let pair = if let Some(fam) = key.strip_prefix("sys:") {
+        installed_fonts().iter().find(|f| f.0 == fam).and_then(|(_, b, r)| {
+            // chi 1 tep cho ca ho: thu xem co phai phong bien thien
+            let (b, r) = if b == r { (format!("{b}@wght"), format!("{r}@wght")) } else { (b.clone(), r.clone()) };
+            Some((load_font(&b, 700.0)?, load_font(&r, 600.0)?))
+        })
+    } else {
+        FONTS.iter().find(|f| f.0 == key).and_then(|(_, _, b, s)| Some((load_font(b, 700.0)?, load_font(s, 600.0)?)))
+    };
+    let v = pair.map(|p| &*Box::leak(Box::new(p)));
+    m.insert(key.to_string(), v);
+    v
+}
+
+/// Phong dang dung khi ve chu
+fn face(b: bool) -> &'static FontRef<'static> {
+    match CUR_FONT.with(|c| c.get()) {
+        Some((fb, fs)) => {
+            if b {
+                fb
+            } else {
+                fs
+            }
+        }
+        None => default_face(b),
+    }
+}
+
+/// Chakra Petch theo kieu chu dang chon: Thuong / Manh dung ban Regular / Light
+fn default_face(b: bool) -> &'static FontRef<'static> {
+    match CUR_STYLE.with(|c| c.get().0) {
+        2 => regular(),
+        3 => light(),
+        _ if b => bold(),
+        _ => semi(),
+    }
+}
+
+/// Phong da cai tren may (Windows + rieng tai khoan), doc tu registry: (ho, tep dam, tep vua).
+/// Bo phong nghieng, bo .ttc va phong bieu tuong. Nap 1 lan (phong moi cai: khoi dong lai app).
+pub fn installed_fonts() -> &'static Vec<(String, String, String)> {
+    static F: OnceLock<Vec<(String, String, String)>> = OnceLock::new();
+    F.get_or_init(|| {
+        use std::collections::BTreeMap;
+        // ho -> [(do dam, duong dan)]
+        let mut fam: BTreeMap<String, Vec<(i32, String)>> = BTreeMap::new();
+        for (name, file) in crate::sys::registry_fonts() {
+            let lower = file.to_lowercase();
+            if !(lower.ends_with(".ttf") || lower.ends_with(".otf")) || name.contains('&') {
+                continue;
+            }
+            let base = name.trim_end_matches(" (TrueType)").trim_end_matches(" (OpenType)");
+            let mut words: Vec<&str> = base.split_whitespace().collect();
+            let mut weight = 400;
+            let mut italic = false;
+            while let Some(last) = words.last() {
+                match last.to_lowercase().as_str() {
+                    "italic" | "oblique" => italic = true,
+                    "bold" => weight = weight.max(700),
+                    "black" | "heavy" | "extrabold" | "ultrabold" => weight = 900,
+                    "semibold" | "demibold" | "demi" => weight = 600,
+                    "medium" => weight = 500,
+                    "light" | "semilight" => weight = 300,
+                    "thin" | "extralight" | "ultralight" => weight = 200,
+                    "regular" | "normal" | "book" => {}
+                    _ => break,
+                }
+                words.pop();
+            }
+            if italic || words.is_empty() {
+                continue;
+            }
+            let family = words.join(" ");
+            const SKIP: [&str; 12] = [
+                "Bookshelf Symbol",
+                "MT Extra",
+                "MS Reference Specialty",
+                "Webdings",
+                "Wingdings",
+                "Marlett",
+                "Symbol",
+                "Segoe MDL2 Assets",
+                "Segoe Fluent Icons",
+                "HoloLens MDL2 Assets",
+                "Segoe UI Emoji",
+                "Segoe UI Symbol",
+            ];
+            if SKIP.iter().any(|s| family.starts_with(s)) {
+                continue;
+            }
+            let path = if file.contains('\\') { file.clone() } else { win_fonts_dir().join(&file).to_string_lossy().into_owned() };
+            fam.entry(family).or_default().push((weight, path));
+        }
+        fam.into_iter()
+            .filter_map(|(f, v)| {
+                let pick = |target: i32| v.iter().min_by_key(|(w, _)| (w - target).abs()).map(|x| x.1.clone());
+                Some((f, pick(700)?, pick(450)?))
+            })
+            .collect()
+    })
+}
+
+/// Chinh co chu de chu so cua moi phong cao bang Chakra Petch (bo cuc tinh san theo phong nay)
+/// va dat chu so len dung duong chan chu. Tra ve (he so co chu, do dich dong chu / co chu).
+fn norm(f: &FontRef<'static>) -> (f32, f32) {
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    static C: OnceLock<Mutex<HashMap<usize, (f32, f32)>>> = OnceLock::new();
+    let key = f as *const FontRef<'static> as usize;
+    let mut m = C.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    *m.entry(key).or_insert_with(|| {
+        let (bh, bb) = digit_box(semi());
+        let (h, b) = digit_box(f);
+        let k = (bh / h).clamp(0.4, 2.5);
+        // chu so phong nay nam lech duong chan chu bao nhieu so voi Chakra (theo co chu da chinh)
+        (k, b * k - bb)
+    })
+}
+
+/// (chieu cao chu so, day chu so so voi duong chan chu) / chieu cao dong; truc y huong len
+fn digit_box(f: &FontRef<'static>) -> (f32, f32) {
+    let hh = f.height_unscaled().max(1.0);
+    ['0', 'H']
+        .iter()
+        .filter_map(|c| {
+            let id = f.glyph_id(*c);
+            (id.0 != 0).then(|| f.outline(id)).flatten()
+        })
+        .map(|o| (((o.bounds.max.y - o.bounds.min.y).abs() / hh).max(0.2), o.bounds.min.y / hh))
+        .next()
+        .unwrap_or((0.54, 0.0))
+}
+
+/// Phong nay dung duoc khong (co tren may, doc duoc)
+pub fn font_ok(key: &str) -> bool {
+    key.is_empty() || font_pair(key).is_some()
+}
+
+/// Chon phong cho 1 ky tu: phong dang dung, thieu chu (vd dau tieng Viet) thi muon Chakra Petch.
+/// Tra ve (phong, glyph, co phai phong muon khong)
+fn glyph_for(ch: char, b: bool) -> (&'static FontRef<'static>, GlyphId, bool) {
+    let b = match CUR_STYLE.with(|c| c.get().0) {
+        1 => true,
+        2 | 3 => false,
+        _ => b,
+    };
+    if ch.is_alphabetic()
+        && let Some(l) = CUR_LETTERS.with(|c| c.get())
+    {
+        let f = match l {
+            Some((fb, fs)) => {
+                if b {
+                    fb
+                } else {
+                    fs
+                }
+            }
+            None => default_face(b),
+        };
+        let up = ch.to_uppercase().next().unwrap_or(ch);
+        let id = f.glyph_id(up);
+        if id.0 != 0 {
+            return (f, id, true);
+        }
+        let fb = default_face(b);
+        return (fb, fb.glyph_id(ch), true);
+    }
+    let f = face(b);
+    let id = f.glyph_id(ch);
+    if id.0 != 0 || ch.is_whitespace() {
+        return (f, id, false);
+    }
+    let fb = default_face(b);
+    (fb, fb.glyph_id(ch), true)
+}
+
+fn regular() -> &'static FontRef<'static> {
+    static F: OnceLock<FontRef<'static>> = OnceLock::new();
+    F.get_or_init(|| FontRef::try_from_slice(FONT_REG).expect("font"))
+}
+fn light() -> &'static FontRef<'static> {
+    static F: OnceLock<FontRef<'static>> = OnceLock::new();
+    F.get_or_init(|| FontRef::try_from_slice(FONT_LIGHT).expect("font"))
+}
 fn bold() -> &'static FontRef<'static> {
     static F: OnceLock<FontRef<'static>> = OnceLock::new();
     F.get_or_init(|| FontRef::try_from_slice(FONT_BOLD).expect("font"))
@@ -245,6 +497,34 @@ fn vnoise(x: f32, y: f32) -> f32 {
     top + (bot - top) * sy
 }
 
+/// Nhieu nhieu tang (4 bac) cho may khi tinh van
+fn fbm(x: f32, y: f32) -> f32 {
+    let (mut v, mut a, mut f) = (0.0, 0.5, 1.0);
+    for _ in 0..4 {
+        v += a * vnoise(x * f, y * f);
+        f *= 2.03;
+        a *= 0.5;
+    }
+    v / 0.9375
+}
+
+/// Sao nen lap lanh (dung chung cho tinh van / thien ha)
+fn star_field(cv: &mut Canvas, w: &Widget, t: f32, n: i32) {
+    for i in 0..n {
+        let sx = w.x + (hash(i, 21) * w.w as f32) as i32;
+        let sy = w.y + (hash(i, 22) * w.h as f32) as i32;
+        let tw = 0.55 + 0.45 * (t * (0.8 + hash(i, 23) * 2.5) + hash(i, 24) * 6.3).sin();
+        let big = hash(i, 25) > 0.93;
+        let c = if hash(i, 26) > 0.8 { [190, 215, 255] } else { [255, 246, 232] };
+        cv.blend(sx, sy, c, tw * if big { 1.0 } else { 0.7 });
+        if big {
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                cv.blend(sx + dx, sy + dy, c, tw * 0.35);
+            }
+        }
+    }
+}
+
 // ------------------------------------------------------------- canvas --
 pub struct Canvas {
     pub px: Vec<u8>,
@@ -266,6 +546,11 @@ impl Canvas {
     #[inline]
     fn blend(&mut self, x: i32, y: i32, c: C3, a: f32) {
         if x < 0 || y < 0 || x >= W as i32 || y >= H as i32 || a <= 0.0 {
+            return;
+        }
+        if let Some([x0, y0, x1, y1]) = CLIP.with(|c| c.get())
+            && (x < x0 || y < y0 || x >= x1 || y >= y1)
+        {
             return;
         }
         let i = (y as usize * W + x as usize) * 3;
@@ -379,40 +664,76 @@ impl Canvas {
     }
 
     pub fn text_w(&self, s: &str, size: f32, b: bool) -> f32 {
-        let f = if b { bold() } else { semi() };
-        let sf = f.as_scaled(PxScale::from(size));
         let mut w = 0.0;
-        let mut prev = None;
+        let mut prev: Option<(GlyphId, bool)> = None;
         for ch in s.chars() {
-            let id = f.glyph_id(ch);
-            if let Some(p) = prev {
+            let (f, id, alt) = glyph_for(ch, b);
+            let sf = f.as_scaled(PxScale::from(size * norm(f).0));
+            if let Some((p, pa)) = prev
+                && pa == alt
+            {
                 w += sf.kern(p, id);
             }
             w += sf.h_advance(id);
-            prev = Some(id);
+            prev = Some((id, alt));
         }
         w
     }
 
     /// Ve chu: (x, y) = dinh chu hoa. Tra ve do rong.
     pub fn text(&mut self, s: &str, size: f32, x: f32, y: f32, c: C3, b: bool) -> f32 {
-        let f = if b { bold() } else { semi() };
-        let sf = f.as_scaled(PxScale::from(size));
         let base = y + size * 0.72;
+        let italic = CUR_STYLE.with(|c| c.get().1);
+        let ta = TEXT_A.with(|c| c.get());
         let mut cx = x;
-        let mut prev = None;
+        let mut prev: Option<(GlyphId, bool)> = None;
         for ch in s.chars() {
-            let id = f.glyph_id(ch);
-            if let Some(p) = prev {
+            let (f, id, alt) = glyph_for(ch, b);
+            let (k, dy) = norm(f);
+            let fs = size * k;
+            let sf = f.as_scaled(PxScale::from(fs));
+            if let Some((p, pa)) = prev
+                && pa == alt
+            {
                 cx += sf.kern(p, id);
             }
-            let g = id.with_scale_and_position(PxScale::from(size), ab_glyph::point(cx, base));
+            let by = base + dy * size;
+            let g = id.with_scale_and_position(PxScale::from(fs), ab_glyph::point(cx, by));
             if let Some(o) = f.outline_glyph(g) {
                 let bb = o.px_bounds();
-                o.draw(|gx, gy, cov| self.blend(bb.min.x as i32 + gx as i32, bb.min.y as i32 + gy as i32, c, cov));
+                if italic {
+                    // nghieng gia ~12 do: day tung hang sang phai theo do cao; cong do phu vao bo dem roi to 1 lan
+                    const SH: f32 = 0.21;
+                    let (gw, gh) = (bb.width().ceil() as i32 + 1, bb.height().ceil() as i32 + 1);
+                    let ox0 = ((by - bb.max.y - 0.5) * SH).floor() as i32 - 1;
+                    let ox1 = ((by - bb.min.y - 0.5) * SH).ceil() as i32 + 1;
+                    let bw = gw + ox1 - ox0 + 1;
+                    let mut acc = vec![0f32; (bw * gh) as usize];
+                    o.draw(|gx, gy, cov| {
+                        let py = bb.min.y + gy as f32;
+                        let xf = gx as f32 + (by - py - 0.5) * SH - ox0 as f32;
+                        let x0 = xf.floor();
+                        let fr = xf - x0;
+                        let i = gy as i32 * bw + x0 as i32;
+                        if x0 >= 0.0 && (x0 as i32) + 1 < bw {
+                            acc[i as usize] += cov * (1.0 - fr);
+                            acc[i as usize + 1] += cov * fr;
+                        }
+                    });
+                    for gy in 0..gh {
+                        for gx in 0..bw {
+                            let a = acc[(gy * bw + gx) as usize];
+                            if a > 0.0 {
+                                self.blend(bb.min.x as i32 + ox0 + gx, bb.min.y as i32 + gy, c, a.min(1.0) * ta);
+                            }
+                        }
+                    }
+                } else {
+                    o.draw(|gx, gy, cov| self.blend(bb.min.x as i32 + gx as i32, bb.min.y as i32 + gy as i32, c, cov * ta));
+                }
             }
             cx += sf.h_advance(id);
-            prev = Some(id);
+            prev = Some((id, alt));
         }
         cx - x
     }
@@ -521,13 +842,46 @@ pub fn styles(kind: &str) -> &'static [(&'static str, &'static str)] {
             ("neon", "Neon chuyển sắc"),
             ("dial", "Đồng hồ kim"),
             ("dual", "Vòng đôi"),
+            ("bars", "Vạch tia"),
+            ("donut", "Bánh donut"),
+            ("thin", "Cung mảnh"),
+            ("speedo", "Đồng hồ tốc độ"),
         ],
         "info" => &[("cpu", "CPU"), ("gpu", "GPU")],
         "media" => &[("cover", "Phủ kín"), ("fit", "Vừa khung (logo)")],
-        "value" => &[("label", "Nhãn trên"), ("big", "Số lớn giữa"), ("hud", "Khung HUD"), ("tile", "Ô màu")],
-        "bar" => &[("seg", "Chia đoạn"), ("solid", "Liền"), ("grad", "Chuyển sắc"), ("vert", "Đứng")],
-        "graph" => &[("area", "Vùng tô"), ("line", "Đường"), ("cols", "Cột")],
-        "clock" => &[("hm", "Giờ:phút"), ("hms", "Có giây"), ("12h", "12 giờ"), ("analog", "Kim")],
+        "value" => &[
+            ("label", "Nhãn trên"),
+            ("big", "Số lớn giữa"),
+            ("hud", "Khung HUD"),
+            ("tile", "Ô màu"),
+            ("glow", "Số phát sáng"),
+            ("row", "Một dòng"),
+            ("badge", "Khung vát"),
+            ("minimal", "Chỉ số"),
+        ],
+        "bar" => &[
+            ("seg", "Chia đoạn"),
+            ("solid", "Liền"),
+            ("grad", "Chuyển sắc"),
+            ("vert", "Đứng"),
+            ("pill", "Bo tròn"),
+            ("dots", "Chấm tròn"),
+            ("thin", "Vạch mảnh"),
+            ("battery", "Viên pin"),
+        ],
+        "graph" => &[("area", "Vùng tô"), ("line", "Đường"), ("cols", "Cột"), ("step", "Bậc thang"), ("dots", "Chấm"), ("glow", "Phát sáng")],
+        "clock" => &[
+            ("hm", "Giờ:phút"),
+            ("hms", "Có giây"),
+            ("12h", "12 giờ"),
+            ("analog", "Kim"),
+            ("stack", "Giờ trên phút"),
+            ("ring", "Vòng giây"),
+            ("full", "Kèm ngày"),
+        ],
+        "date" => &[("short", "Thứ + ngày"), ("long", "Đầy đủ"), ("num", "Chỉ số"), ("cal", "Tờ lịch")],
+        "text" => &[("plain", "Chữ trơn"), ("box", "Khung vát"), ("glow", "Phát sáng"), ("tag", "Nhãn màu"), ("ticker", "Chữ chạy")],
+        "panel" => &[("chamfer", "Vát góc"), ("round", "Bo tròn"), ("glass", "Kính mờ"), ("outline", "Chỉ viền"), ("solid", "Khối đặc")],
         "fx" => &[
             ("aurora", "Cực quang"),
             ("gradient", "Dải màu chạy"),
@@ -535,6 +889,8 @@ pub fn styles(kind: &str) -> &'static [(&'static str, &'static str)] {
             ("embers", "Tàn lửa"),
             ("matrix", "Mưa ma trận"),
             ("stars", "Sao bay"),
+            ("nebula", "Tinh vân"),
+            ("galaxy", "Thiên hà"),
             ("fire", "Lửa"),
             ("plasma", "Plasma"),
         ],
@@ -546,6 +902,9 @@ pub fn styles(kind: &str) -> &'static [(&'static str, &'static str)] {
             ("scan", "Vạch quét"),
             ("spin", "Vòng xoay"),
             ("line", "Đường kẻ"),
+            ("brackets", "Ngoặc khung"),
+            ("dots", "Lưới chấm"),
+            ("circuit", "Mạch điện"),
         ],
         _ => &[],
     }
@@ -557,10 +916,10 @@ fn style_of(w: &Widget) -> &str {
 
 /// Thanh phan can ve lai nhanh (hieu ung chay / dong ho co giay)
 pub fn wants_fast(ws: &[Widget]) -> bool {
-    ws.iter().any(|w| w.kind == "fx" || (w.kind == "deco" && matches!(style_of(w), "scan" | "spin" | "brand")))
+    ws.iter().any(|w| w.kind == "fx" || (w.kind == "deco" && matches!(style_of(w), "scan" | "spin" | "brand")) || (w.kind == "text" && style_of(w) == "ticker"))
 }
 pub fn wants_seconds(ws: &[Widget]) -> bool {
-    ws.iter().any(|w| w.kind == "clock" && matches!(style_of(w), "hms" | "analog"))
+    ws.iter().any(|w| w.kind == "clock" && matches!(style_of(w), "hms" | "analog" | "ring"))
 }
 
 // ------------------------------------------------------------ widget --
@@ -604,8 +963,33 @@ fn kbox(y: f32, hh: f32, k: f32) -> (f32, f32) {
 
 /// Ve 1 widget. `media`: khung hinh anh/GIF hien tai da co dung kich thuoc w x h.
 pub fn draw_widget(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, media: Option<&[u8]>) {
+    let fp = font_pair(&w.font);
+    // DSEG7 chi ghep duoc vai chu cai (c, u lun): chu cai sang DSEG14 cung kieu, khong co thi phong mac dinh
+    let letters = w.font.strip_prefix("sys:DSEG7").map(|rest| {
+        font_pair(&format!("sys:DSEG14{}", rest.trim_start_matches(" Classic Mini").trim_start_matches(" Modern Mini")))
+            .or_else(|| font_pair("sys:DSEG14 Classic"))
+    });
+    let old = CUR_FONT.with(|c| c.replace(fp));
+    let old_l = CUR_LETTERS.with(|c| c.replace(letters));
+    let wm = match w.weight.as_str() {
+        "bold" => 1,
+        "regular" => 2,
+        "light" => 3,
+        _ => 0,
+    };
+    let old_s = CUR_STYLE.with(|c| c.replace((wm, w.italic)));
+    draw_widget_inner(cv, p, w, d, media);
+    CUR_FONT.with(|c| c.set(old));
+    CUR_LETTERS.with(|c| c.set(old_l));
+    CUR_STYLE.with(|c| c.set(old_s));
+}
+
+fn draw_widget_inner(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, media: Option<&[u8]>) {
     let (x, y, ww, hh) = (w.x as f32, w.y as f32, w.w.max(4) as f32, w.h.max(4) as f32);
     let st = style_of(w);
+    if extra(cv, p, w, d, st, x, y, ww, hh) {
+        return;
+    }
     match w.kind.as_str() {
         "media" => match media {
             Some(m) => cv.blit(m, w.x, w.y, w.w, w.h, st == "fit"),
@@ -640,6 +1024,500 @@ pub fn draw_widget(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, media: Op
             let s = if w.text.is_empty() { "RGBsync" } else { w.text.as_str() };
             let (yy, hk) = kbox(y, hh, nk(w));
             cv.text_fit(s, x, yy, ww, hk, ncol(w, wcolor(w, p.text)), true, 0);
+        }
+    }
+}
+
+// ------------------------------------------------------ kieu bo sung --
+impl Canvas {
+    /// Hinh chu nhat bo goc (khu rang); `stroke` > 0: chi ve vien day `stroke`
+    #[allow(clippy::too_many_arguments)]
+    pub fn rrect(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, stroke: f32, c: C3, a: f32) {
+        let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
+        for py in (y.floor() as i32).max(0)..((y + h).ceil() as i32).min(H as i32) {
+            for px in (x.floor() as i32).max(0)..((x + w).ceil() as i32).min(W as i32) {
+                let (qx, qy) = (px as f32 + 0.5, py as f32 + 0.5);
+                let dx = (x + r - qx).max(qx - (x + w - r)).max(0.0);
+                let dy = (y + r - qy).max(qy - (y + h - r)).max(0.0);
+                // khoang cach co dau toi mep (am = ben trong)
+                let edge = if dx > 0.0 && dy > 0.0 { (dx * dx + dy * dy).sqrt() - r } else { -((qx - x).min(x + w - qx).min(qy - y).min(y + h - qy)) };
+                let mut cov = (0.5 - edge).clamp(0.0, 1.0);
+                if stroke > 0.0 {
+                    cov *= (edge + stroke + 0.5).clamp(0.0, 1.0);
+                }
+                self.blend(px, py, c, cov * a);
+            }
+        }
+    }
+
+    /// Chu phat sang: quang mo quanh chu (mau `glow`) roi chu chinh
+    #[allow(clippy::too_many_arguments)]
+    pub fn text_glow(&mut self, s: &str, size: f32, x: f32, y: f32, c: C3, glow: C3, b: bool) -> f32 {
+        let old = TEXT_A.with(|t| t.replace(0.07));
+        let rad = (size * 0.06).clamp(1.5, 5.0);
+        for k in 0..12 {
+            let a = k as f32 / 12.0 * 2.0 * PI;
+            for rr in [rad, rad * 0.5] {
+                self.text(s, size, x + a.cos() * rr, y + a.sin() * rr, glow, b);
+            }
+        }
+        TEXT_A.with(|t| t.set(old));
+        self.text(s, size, x, y, c, b)
+    }
+}
+
+/// Mau theo vi tri tren thang do (mat -> am -> nong), dung cho kieu chuyen sac
+fn scale_at(p: &Palette, s: &Src, k: f32) -> C3 {
+    let (kw, kh) = (s.warn / s.max, s.hot / s.max);
+    if k < kw { mix(p.cool, p.warm, (k / kw.max(0.01)).powi(3)) } else { mix(p.warm, p.hot, ((k - kw) / (kh - kw).max(0.01)).min(1.0)) }
+}
+
+/// Nhan + so + don vi o giua vong tron (dung chung cho cac kieu vong do moi)
+#[allow(clippy::too_many_arguments)]
+fn ring_center(cv: &mut Canvas, p: &Palette, w: &Widget, s: &Src, label: &str, num: &str, col: C3, cx: f32, cy: f32, r: f32, big: f32) {
+    cv.text_fit(label, cx - r * 0.5, cy - r * 0.6, r, r * 0.22 * lk(w), lcol(w, p.accent), true, 1);
+    let ns = r * big * nk(w);
+    let us = r * 0.22 * nk(w);
+    let uw = cv.text_w(s.unit, us, false);
+    let nw = cv.text_w(num, ns, true);
+    let nx = cx - (nw + 2.0 + uw) / 2.0;
+    cv.text(num, ns, nx, cy - ns * 0.42, ncol(w, p.text), true);
+    cv.text(s.unit, us, nx + nw + 2.0, cy - ns * 0.42, col, false);
+}
+
+/// Cac kieu moi cua tung loai. Tra ve true neu da ve.
+#[allow(clippy::too_many_arguments)]
+fn extra(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: f32, ww: f32, hh: f32) -> bool {
+    match (w.kind.as_str(), st) {
+        ("gauge", "bars" | "donut" | "thin" | "speedo") => gauge3(cv, p, w, d, st, x, y, ww, hh),
+        ("value", "glow" | "row" | "badge" | "minimal") => value2(cv, p, w, d, st, x, y, ww, hh),
+        ("bar", "pill" | "dots" | "thin" | "battery") => bar2(cv, p, w, d, st, x, y, ww, hh),
+        ("clock", "stack" | "ring" | "full") => clock2(cv, p, w, d, st, x, y, ww, hh),
+        ("date", _) => date2(cv, p, w, d, st, x, y, ww, hh),
+        ("text", _) => text2(cv, p, w, d, st, x, y, ww, hh),
+        ("panel", "round" | "glass" | "outline" | "solid") => {
+            let r = (ww.min(hh) * 0.12).clamp(4.0, 16.0);
+            match st {
+                "round" => {
+                    cv.rrect(x, y, ww, hh, r, 0.0, wcolor(w, p.panel), 0.82);
+                    cv.rrect(x, y, ww, hh, r, 1.2, p.seam, 1.0);
+                }
+                "glass" => {
+                    cv.rrect(x, y, ww, hh, r, 0.0, wcolor(w, p.text), 0.06);
+                    cv.rrect(x + 2.0, y + 2.0, ww - 4.0, (hh * 0.35).min(30.0), r * 0.8, 0.0, [255, 255, 255], 0.04);
+                    cv.rrect(x, y, ww, hh, r, 1.2, p.text, 0.22);
+                }
+                "outline" => cv.plate(w.x, w.y, w.w, w.h, wcolor(w, p.panel), 0.0, p.accent, p.seam),
+                _ => cv.rect(w.x, w.y, w.w, w.h, wcolor(w, p.panel), 1.0),
+            }
+        }
+        ("deco", "brackets" | "dots" | "circuit") => deco2(cv, p, w, st),
+        _ => return false,
+    }
+    true
+}
+
+#[allow(clippy::too_many_arguments)]
+fn gauge3(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: f32, ww: f32, hh: f32) {
+    let s = wsrc(w);
+    let v = d.get(&w.src);
+    let col = wcolor(w, level_color(p, &s, v));
+    let f = v.map(|v| (v / s.max).clamp(0.0, 1.0)).unwrap_or(0.0);
+    let label = wlabel(w, s.label);
+    let num = fmt(v, s.dec);
+    let r = ww.min(hh) / 2.0 - 1.0;
+    let (cx, cy) = (x + ww / 2.0, y + hh / 2.0);
+    match st {
+        "bars" => {
+            // vach tia quanh 270 do, sang dan theo gia tri, mau theo thang do
+            let (a0, sweep, n) = (0.75 * PI, 1.5 * PI, 54);
+            let lit = (f * n as f32).round() as i32;
+            for i in 0..n {
+                let a = a0 + sweep * (i as f32 + 0.5) / n as f32;
+                let on = i < lit;
+                let c = if on { if w.color.is_empty() { scale_at(p, &s, i as f32 / n as f32) } else { col } } else { p.track };
+                let (r0, r1) = (r * if on && i == lit - 1 { 0.66 } else { 0.72 }, r * 0.97);
+                cv.line(cx + a.cos() * r0, cy + a.sin() * r0, cx + a.cos() * r1, cy + a.sin() * r1, (r * 0.045).max(1.6), c, 1.0);
+            }
+            ring_center(cv, p, w, &s, label, &num, col, cx, cy, r * 0.9, 0.62);
+        }
+        "donut" => {
+            // vanh day kin, phan da dat to mau
+            let th = r * 0.34;
+            let rr = r - th / 2.0;
+            cv.arc(cx, cy, rr, th, 0.0, 2.0 * PI, p.track, 0.9);
+            if f > 0.0 {
+                cv.arc(cx, cy, rr, th, -0.5 * PI, -0.5 * PI + 2.0 * PI * f, col, 1.0);
+                cv.arc(cx, cy, rr + th * 0.32, th * 0.18, -0.5 * PI, -0.5 * PI + 2.0 * PI * f, [255, 255, 255], 0.18);
+            }
+            ring_center(cv, p, w, &s, label, &num, col, cx, cy, r * 0.62, 0.72);
+        }
+        "thin" => {
+            let (a0, sweep) = (0.75 * PI, 1.5 * PI);
+            let th = (r * 0.045).max(2.0);
+            let rr = r - th * 2.5;
+            cv.arc(cx, cy, rr, th, a0, a0 + sweep, p.track, 1.0);
+            if f > 0.0 {
+                let ae = a0 + sweep * f;
+                cv.arc(cx, cy, rr, th, a0, ae, col, 1.0);
+                cv.circle(cx + ae.cos() * rr, cy + ae.sin() * rr, th * 2.4, col, 0.35);
+                cv.circle(cx + ae.cos() * rr, cy + ae.sin() * rr, th * 1.3, p.text, 1.0);
+            }
+            ring_center(cv, p, w, &s, label, &num, col, cx, cy + r * 0.04, r, 0.8);
+        }
+        _ => {
+            // dong ho toc do: cung 240 do, so tren vach chinh, kim
+            let (a0, sweep) = (5.0 * PI / 6.0, 4.0 * PI / 3.0);
+            let cy = cy + r * 0.12;
+            let th = (r * 0.07).max(2.5);
+            let rr = r - th / 2.0;
+            cv.arc(cx, cy, rr, th, a0, a0 + sweep, p.track, 1.0);
+            let hot0 = (s.hot / s.max).min(1.0);
+            cv.arc(cx, cy, rr, th, a0 + sweep * hot0, a0 + sweep, p.hot, 0.55);
+            for i in 0..=5 {
+                let k = i as f32 / 5.0;
+                let a = a0 + sweep * k;
+                let (r0, r1) = (rr - th, rr - th - r * 0.1);
+                cv.line(cx + a.cos() * r0, cy + a.sin() * r0, cx + a.cos() * r1, cy + a.sin() * r1, 1.8, p.text, 0.9);
+                let lbl = format!("{}", (s.max * k).round() as i32);
+                let ts = r * 0.13;
+                let tw = cv.text_w(&lbl, ts, false);
+                let lr = rr - th - r * 0.24;
+                cv.text(&lbl, ts, cx + a.cos() * lr - tw / 2.0, cy + a.sin() * lr - ts * 0.36, p.muted, false);
+            }
+            let a = a0 + sweep * f;
+            cv.line(cx - a.cos() * r * 0.12, cy - a.sin() * r * 0.12, cx + a.cos() * (rr - th), cy + a.sin() * (rr - th), (r * 0.035).max(2.0), col, 1.0);
+            cv.circle(cx, cy, (r * 0.08).max(3.0), p.text, 1.0);
+            let ns = r * 0.3 * nk(w);
+            let txt = format!("{num}{}", s.unit);
+            let tw = cv.text_w(&txt, ns, true);
+            cv.text(&txt, ns, cx - tw / 2.0, cy + r * 0.32, ncol(w, p.text), true);
+            cv.text_fit(label, cx - r * 0.5, cy + r * 0.32 + ns * 1.1, r, r * 0.14 * lk(w), lcol(w, p.accent), true, 1);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn value2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: f32, ww: f32, hh: f32) {
+    let s = wsrc(w);
+    let v = d.get(&w.src);
+    let col = wcolor(w, level_color(p, &s, v));
+    let label = wlabel(w, s.label);
+    let num = fmt(v, s.dec);
+    // so + don vi canh giua trong khung
+    let centered = |cv: &mut Canvas, x: f32, y: f32, ww: f32, hh: f32, glow: bool| {
+        let us = hh * 0.3;
+        let uw = cv.text_w(s.unit, us, false);
+        let mut size = hh;
+        let nw0 = cv.text_w(&num, size, true);
+        if nw0 + uw + 4.0 > ww {
+            size *= (ww - uw - 4.0) / nw0.max(1.0);
+        }
+        let nw = cv.text_w(&num, size, true);
+        let nx = x + (ww - nw - uw - 4.0) / 2.0;
+        let ny = y + (hh - size) / 2.0;
+        if glow {
+            cv.text_glow(&num, size, nx, ny, ncol(w, p.text), col, true);
+        } else {
+            cv.text(&num, size, nx, ny, ncol(w, p.text), true);
+        }
+        cv.text(s.unit, us, nx + nw + 4.0, ny, col, false);
+    };
+    match st {
+        "glow" => {
+            let ls = (hh * 0.17).max(8.0) * lk(w);
+            cv.text_fit(label, x, y, ww, ls, lcol(w, p.accent), true, 1);
+            let ns = (hh - ls * 1.6) * nk(w);
+            centered(cv, x + 4.0, y + ls * 1.4, ww - 8.0, ns, true);
+        }
+        "row" => {
+            let ls = hh * 0.5 * lk(w);
+            let lw = cv.text_w(label, ls, true);
+            cv.text(label, ls, x, y + (hh - ls) / 2.0, lcol(w, p.accent), true);
+            let ns = hh * 0.62 * nk(w);
+            let us = ns * 0.5;
+            let uw = cv.text_w(s.unit, us, false);
+            let nw = cv.text_w(&num, ns, true);
+            let nx = x + ww - nw - uw - 3.0;
+            cv.text(&num, ns, nx, y + (hh - ns) / 2.0, ncol(w, p.text), true);
+            cv.text(s.unit, us, nx + nw + 3.0, y + (hh - ns) / 2.0, col, false);
+            // duong cham dan giua nhan va so
+            let by = (y + (hh - ns) / 2.0 + ns * 0.66) as i32;
+            let mut dx = x + lw + 6.0;
+            while dx < nx - 6.0 {
+                cv.rect(dx as i32, by, 2, 2, p.muted, 0.8);
+                dx += 6.0;
+            }
+        }
+        "badge" => {
+            cv.plate(w.x, w.y, w.w, w.h, mix(p.bg, col, 0.14), 0.95, col, mix(col, p.bg, 0.4));
+            let pad = (ww.min(hh) * 0.1).max(5.0);
+            let ls = (hh * 0.18).max(8.0) * lk(w);
+            cv.text(label, ls, x + pad, y + pad, lcol(w, col), true);
+            let top = y + pad + ls * 1.25;
+            centered(cv, x + pad, top, ww - pad * 2.0, (y + hh - pad - top) * nk(w), false);
+        }
+        _ => {
+            let (yy, hk) = kbox(y, hh, nk(w));
+            centered(cv, x, yy, ww, hk, false);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn bar2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: f32, ww: f32, hh: f32) {
+    let s = wsrc(w);
+    let v = d.get(&w.src);
+    let col = wcolor(w, level_color(p, &s, v));
+    let label = wlabel(w, s.label);
+    let f = v.map(|v| (v / s.max).clamp(0.0, 1.0)).unwrap_or(0.0);
+    let val = format!("{}{}", fmt(v, s.dec), s.unit);
+    if st == "battery" {
+        // vien pin: than + num ben phai, ruot to theo gia tri, chu o giua
+        let nub = (ww * 0.05).clamp(3.0, 8.0);
+        let (bx, bw) = (x, ww - nub - 1.0);
+        let r = (hh * 0.18).clamp(2.0, 10.0);
+        cv.rrect(bx, y, bw, hh, r, 2.0, p.muted, 1.0);
+        cv.rrect(bx + bw + 1.0, y + hh * 0.3, nub, hh * 0.4, 2.0, 0.0, p.muted, 1.0);
+        let pad = 4.0;
+        let fw = (bw - pad * 2.0) * f;
+        if fw > 0.5 {
+            cv.rrect(bx + pad, y + pad, fw, hh - pad * 2.0, (r - 2.0).max(1.0), 0.0, col, 0.9);
+        }
+        let txt = if label.is_empty() { val } else { format!("{label} {val}") };
+        let (yy, hk) = kbox(y + pad, hh - pad * 2.0, 0.62 * nk(w));
+        cv.text_fit(&txt, bx + pad * 2.0, yy, bw - pad * 4.0, hk, ncol(w, p.text), true, 1);
+        return;
+    }
+    let ts = (hh * 0.42).max(8.0);
+    let (tl, tv) = (ts * lk(w), ts * nk(w));
+    let row = tl.max(tv);
+    cv.text(label, tl, x, y + row - tl, lcol(w, p.accent), true);
+    let vw = cv.text_w(&val, tv, true);
+    cv.text(&val, tv, x + ww - vw, y + row - tv, ncol(w, p.text), true);
+    let by = y + row * 1.15;
+    let bh = (hh - row * 1.15).max(3.0);
+    match st {
+        "pill" => {
+            cv.rrect(x, by, ww, bh, bh / 2.0, 0.0, p.track, 1.0);
+            if f > 0.0 {
+                let fw = (ww * f).max(bh);
+                cv.rrect(x, by, fw, bh, bh / 2.0, 0.0, col, 1.0);
+                cv.rrect(x + 2.0, by + 1.0, (fw - 4.0).max(1.0), bh * 0.35, bh * 0.2, 0.0, [255, 255, 255], 0.16);
+            }
+        }
+        "dots" => {
+            let dd = bh.min(16.0);
+            let n = ((ww + 3.0) / (dd + 3.0)).max(1.0) as i32;
+            let gap = if n > 1 { (ww - dd * n as f32) / (n - 1) as f32 } else { 0.0 };
+            let lit = (f * n as f32).round() as i32;
+            for i in 0..n {
+                let cx = x + dd / 2.0 + i as f32 * (dd + gap);
+                cv.circle(cx, by + bh / 2.0, dd / 2.0 - 0.5, if i < lit { col } else { p.track }, 1.0);
+            }
+        }
+        _ => {
+            // vach manh: duong 3 px, dau sang
+            let ly = by + bh / 2.0 - 1.5;
+            cv.rect(x as i32, ly as i32, ww as i32, 3, p.track, 1.0);
+            let fw = ww * f;
+            cv.rect(x as i32, ly as i32, fw as i32, 3, col, 1.0);
+            if fw > 0.0 {
+                cv.circle(x + fw, ly + 1.5, (bh * 0.45).clamp(4.0, 9.0), col, 0.3);
+                cv.circle(x + fw, ly + 1.5, (bh * 0.22).clamp(2.5, 5.0), p.text, 1.0);
+            }
+        }
+    }
+}
+
+fn day_names() -> ([&'static str; 7], [&'static str; 7]) {
+    if crate::i18n::is_en() {
+        (["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"], ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"])
+    } else {
+        (["CN", "T2", "T3", "T4", "T5", "T6", "T7"], ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"])
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn clock2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: f32, ww: f32, hh: f32) {
+    let (h, m, sec, day, mon, wd) = d.time;
+    let col = ncol(w, wcolor(w, p.text));
+    let (y, hh) = kbox(y, hh, nk(w));
+    match st {
+        "stack" => {
+            cv.text_fit(&format!("{h:02}"), x, y, ww, hh * 0.48, col, true, 1);
+            cv.text_fit(&format!("{m:02}"), x, y + hh * 0.52, ww, hh * 0.48, p.accent, true, 1);
+        }
+        "ring" => {
+            let r = ww.min(hh) / 2.0 - 1.0;
+            let (cx, cy) = (x + ww / 2.0, y + hh / 2.0);
+            let th = (r * 0.06).max(2.0);
+            cv.arc(cx, cy, r - th, th, 0.0, 2.0 * PI, p.track, 1.0);
+            let f = sec as f32 / 60.0;
+            if f > 0.0 {
+                cv.arc(cx, cy, r - th, th, -0.5 * PI, -0.5 * PI + 2.0 * PI * f, p.accent, 1.0);
+            }
+            for i in 0..12 {
+                let a = i as f32 / 12.0 * 2.0 * PI;
+                let r0 = r - th * 2.6;
+                cv.circle(cx + a.cos() * r0, cy + a.sin() * r0, 1.2, p.muted, 0.9);
+            }
+            let iw = r * 1.3;
+            cv.text_fit(&format!("{h:02}:{m:02}"), cx - iw / 2.0, cy - r * 0.26, iw, r * 0.5, col, true, 1);
+            cv.text_fit(&format!("{sec:02}"), cx - iw / 4.0, cy + r * 0.32, iw / 2.0, r * 0.18, p.accent, true, 1);
+        }
+        _ => {
+            cv.text_fit(&format!("{h:02}:{m:02}"), x, y, ww, hh * 0.7, col, true, 1);
+            let (short, _) = day_names();
+            cv.text_fit(&format!("{}  {day:02}/{mon:02}", short[wd as usize % 7]), x, y + hh * 0.76, ww, hh * 0.24, p.muted, false, 1);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn date2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: f32, ww: f32, hh: f32) {
+    let (_, _, _, day, mon, wd) = d.time;
+    let (short, long) = day_names();
+    let col = ncol(w, wcolor(w, p.muted));
+    let (yy, hk) = kbox(y, hh, nk(w));
+    match st {
+        "long" => {
+            let s = if crate::i18n::is_en() {
+                const M: [&str; 12] =
+                    ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                format!("{}, {day} {}", long[wd as usize % 7], M[(mon as usize).clamp(1, 12) - 1])
+            } else {
+                format!("{}, {day} tháng {mon}", long[wd as usize % 7])
+            };
+            cv.text_fit(&s, x, yy, ww, hk, col, false, 1);
+        }
+        "num" => {
+            cv.text_fit(&format!("{day:02}.{mon:02}"), x, yy, ww, hk, ncol(w, wcolor(w, p.text)), true, 1);
+        }
+        "cal" => {
+            // to lich: dai mau tren (thang), ngay to giua, thu ben duoi
+            let r = (ww.min(hh) * 0.1).clamp(3.0, 10.0);
+            cv.rrect(x, y, ww, hh, r, 0.0, p.panel, 0.95);
+            let top = hh * 0.24;
+            cv.rrect(x, y, ww, top + r, r, 0.0, wcolor(w, p.accent), 1.0);
+            cv.rect(w.x, (y + top) as i32, w.w, r as i32 + 1, p.panel, 1.0);
+            let mname = if crate::i18n::is_en() {
+                ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][(mon as usize).clamp(1, 12) - 1].to_string()
+            } else {
+                format!("THÁNG {mon}")
+            };
+            cv.text_fit(&mname, x + 4.0, y + top * 0.18, ww - 8.0, top * 0.64, p.bg, true, 1);
+            cv.text_fit(&format!("{day}"), x + 4.0, y + top + hh * 0.08, ww - 8.0, hh * 0.44 * nk(w), ncol(w, p.text), true, 1);
+            cv.text_fit(long[wd as usize % 7], x + 4.0, y + hh * 0.8, ww - 8.0, hh * 0.13, col, false, 1);
+        }
+        _ => {
+            let s = format!("{}  {day:02}/{mon:02}", short[wd as usize % 7]);
+            cv.text_fit(&s, x, yy, ww, hk, col, false, 1);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn text2(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y: f32, ww: f32, hh: f32) {
+    let s = if w.text.is_empty() { "RGBsync" } else { w.text.as_str() };
+    let col = ncol(w, wcolor(w, p.text));
+    match st {
+        "box" => {
+            cv.plate(w.x, w.y, w.w, w.h, p.panel, 0.85, p.accent, p.seam);
+            let pad = (hh * 0.18).clamp(3.0, 12.0);
+            let (yy, hk) = kbox(y + pad, hh - pad * 2.0, nk(w));
+            cv.text_fit(s, x + pad * 1.5, yy, ww - pad * 3.0, hk, col, true, 1);
+        }
+        "glow" => {
+            let (yy, hk) = kbox(y, hh, nk(w) * 0.86);
+            let mut size = hk;
+            let tw = cv.text_w(s, size, true);
+            if tw > ww - 8.0 {
+                size *= (ww - 8.0) / tw.max(1.0);
+            }
+            let tw = cv.text_w(s, size, true);
+            cv.text_glow(s, size, x + (ww - tw) / 2.0, yy + (hk - size) / 2.0, col, wcolor(w, p.accent), true);
+        }
+        "tag" => {
+            let r = (hh * 0.22).clamp(2.0, 10.0);
+            cv.rrect(x, y, ww, hh, r, 0.0, wcolor(w, p.accent), 1.0);
+            let pad = (hh * 0.16).clamp(2.0, 10.0);
+            let (yy, hk) = kbox(y + pad, hh - pad * 2.0, nk(w));
+            cv.text_fit(s, x + pad * 1.5, yy, ww - pad * 3.0, hk, ncol(w, p.bg), true, 1);
+        }
+        "ticker" => {
+            // chu chay ngang lien tuc, cat trong khung
+            let (yy, hk) = kbox(y, hh, nk(w));
+            let size = hk;
+            let gap = size * 1.5;
+            let tw = cv.text_w(s, size, true) + gap;
+            let off = (d.t * size * 2.2) % tw;
+            CLIP.with(|c| c.set(Some([w.x, w.y, w.x + w.w, w.y + w.h])));
+            let mut tx = x - off;
+            while tx < x + ww {
+                cv.text(s, size, tx, yy, col, true);
+                tx += tw;
+            }
+            CLIP.with(|c| c.set(None));
+        }
+        _ => {
+            let (yy, hk) = kbox(y, hh, nk(w));
+            cv.text_fit(s, x, yy, ww, hk, col, true, 0);
+        }
+    }
+}
+
+fn deco2(cv: &mut Canvas, p: &Palette, w: &Widget, st: &str) {
+    let c = wcolor(w, p.accent);
+    let (x0, y0, ww, hh) = (w.x, w.y, w.w, w.h);
+    match st {
+        "brackets" => {
+            // ngoac vuong lon hai ben, vach chia nho
+            let l = (ww / 10).clamp(6, 24);
+            for (x, dir) in [(x0, 1), (x0 + ww - 3, -1)] {
+                cv.rect(x, y0, 3, hh, c, 0.95);
+                cv.rect(if dir > 0 { x } else { x - l + 3 }, y0, l, 3, c, 0.95);
+                cv.rect(if dir > 0 { x } else { x - l + 3 }, y0 + hh - 3, l, 3, c, 0.95);
+                let mut yy = y0 + 10;
+                while yy < y0 + hh - 10 {
+                    cv.rect(if dir > 0 { x + 5 } else { x - 4 }, yy, 3, 1, p.muted, 0.7);
+                    yy += 8;
+                }
+            }
+        }
+        "dots" => {
+            let mut yy = y0 + 5;
+            let mut j = 0;
+            while yy < y0 + hh {
+                let mut xx = x0 + 5;
+                let mut i = 0;
+                while xx < x0 + ww {
+                    let hot = hash(i, j) > 0.93;
+                    cv.circle(xx as f32, yy as f32, if hot { 1.4 } else { 0.9 }, if hot { c } else { p.seam }, if hot { 0.8 } else { 0.9 });
+                    xx += 10;
+                    i += 1;
+                }
+                yy += 10;
+                j += 1;
+            }
+        }
+        _ => {
+            // duong mach: di ngang roi be 45 do, dau co chan han
+            for k in 0..14 {
+                let sx = x0 as f32 + hash(k, 1) * ww as f32;
+                let sy = y0 as f32 + hash(k, 2) * hh as f32;
+                let l1 = 16.0 + hash(k, 3) * 60.0;
+                let l2 = 8.0 + hash(k, 4) * 30.0;
+                let dx = if hash(k, 5) > 0.5 { 1.0 } else { -1.0 };
+                let dy = if hash(k, 6) > 0.5 { 1.0 } else { -1.0 };
+                let (mx, my) = (sx + l1 * dx, sy);
+                let (ex, ey) = (mx + l2 * dx, my + l2 * dy);
+                let a = 0.35;
+                cv.line(sx, sy, mx, my, 1.4, c, a);
+                cv.line(mx, my, ex, ey, 1.4, c, a);
+                cv.circle(sx, sy, 2.4, c, a + 0.2);
+                cv.circle(ex, ey, 2.0, p.text, a);
+            }
         }
     }
 }
@@ -870,8 +1748,32 @@ fn graph(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str, x: f32, y
                 cv.blend(px as i32, (gy + gh) as i32 - 1 - (h - 1 - k), col, a);
             }
         }
-        if let Some((qx, qy)) = prev {
-            cv.line(qx, qy, px, py, 2.0, col, 1.0);
+        match st {
+            "dots" => {
+                if c % 6 == 0 {
+                    cv.circle(px, py, 2.0, col, 1.0);
+                }
+            }
+            "step" => {
+                if let Some((qx, qy)) = prev {
+                    cv.line(qx, qy, px, qy, 2.0, col, 1.0);
+                    if (py - qy).abs() > 0.5 {
+                        cv.line(px, qy, px, py, 2.0, col, 1.0);
+                    }
+                }
+            }
+            "glow" => {
+                if let Some((qx, qy)) = prev {
+                    cv.line(qx, qy, px, py, 8.0, col, 0.10);
+                    cv.line(qx, qy, px, py, 4.5, col, 0.22);
+                    cv.line(qx, qy, px, py, 1.6, mix(col, [255, 255, 255], 0.5), 1.0);
+                }
+            }
+            _ => {
+                if let Some((qx, qy)) = prev {
+                    cv.line(qx, qy, px, py, 2.0, col, 1.0);
+                }
+            }
         }
         prev = Some((px, py));
     }
@@ -946,6 +1848,59 @@ fn fx(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str) {
     let (x0, y0) = (w.x.max(0), w.y.max(0));
     let (x1, y1) = ((w.x + w.w).min(W as i32), (w.y + w.h).min(H as i32));
     match st {
+        "nebula" => {
+            // may khi uon xoan (bop meo mien nhieu), troi cham; 3 tong: tim than -> mau lanh -> mau nhan
+            let (cool, hot) = (wcolor(w, p.cool), p.accent);
+            let deep = [58, 22, 96];
+            for y in (y0..y1).step_by(2) {
+                for x in (x0..x1).step_by(2) {
+                    let (u, v) = (x as f32 / 90.0, y as f32 / 90.0);
+                    let qx = fbm(u + t * 0.02, v);
+                    let qy = fbm(u + 5.2, v + 1.3 - t * 0.015);
+                    let n = fbm(u + 2.2 * qx + t * 0.03, v + 2.2 * qy);
+                    let dens = ((n - 0.40) * 2.0).clamp(0.0, 1.0);
+                    let mut c = mix(deep, cool, (qx * 1.6 - 0.4).clamp(0.0, 1.0));
+                    c = mix(c, hot, ((qy - 0.5) * 2.6).clamp(0.0, 1.0) * 0.8);
+                    // loi sang o noi may day
+                    c = mix(c, [255, 240, 230], ((dens - 0.85) * 2.5).clamp(0.0, 0.35));
+                    let col = mix(p.bg, c, dens.powf(1.6) * 0.78);
+                    for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                        if x + dx < x1 && y + dy < y1 {
+                            cv.put(x + dx, y + dy, col);
+                        }
+                    }
+                }
+            }
+            star_field(cv, w, t, 90);
+        }
+        "galaxy" => {
+            // thien ha xoan 2 nhanh nhin nghieng, quay cham; loi vang am, nhanh mau lanh, dam sang mau nhan
+            let (cool, hot) = (wcolor(w, p.cool), p.accent);
+            let (cx, cy) = (w.x as f32 + w.w as f32 / 2.0, w.y as f32 + w.h as f32 / 2.0);
+            let rr = w.w.max(w.h) as f32 * 0.50;
+            let (ca, sa) = ((-0.35f32).cos(), (-0.35f32).sin());
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
+                    // xoay nghieng roi ep doc -> dia nhin xien
+                    let (ex, ey) = (dx * ca - dy * sa, (dx * sa + dy * ca) * 2.1);
+                    let r = (ex * ex + ey * ey).sqrt() / rr;
+                    let th = ey.atan2(ex);
+                    let sp = th - 4.6 * (r + 0.05).ln() - t * 0.08;
+                    let arm = ((2.0 * sp).cos() * 0.5 + 0.5).powf(5.0);
+                    let dust = fbm(ex / 26.0 + t * 0.01, ey / 26.0);
+                    let disk = (-r * 2.0).exp();
+                    let core = (-(r / 0.17).powi(2)).exp();
+                    let arms = arm * disk * (0.35 + 1.1 * dust) * 2.4 + disk * 0.12;
+                    let mut c = mix(p.bg, mix(cool, [200, 225, 255], 0.3), (arms * 1.1).min(0.95));
+                    c = mix(c, hot, (arms * (dust - 0.55) * 4.0).clamp(0.0, 0.7));
+                    c = mix(c, [255, 222, 165], (core * 1.25 + disk * disk * 0.25).min(1.0));
+                    c = mix(c, [255, 252, 240], (core - 0.6).max(0.0) * 2.0);
+                    cv.put(x, y, c);
+                }
+            }
+            star_field(cv, w, t, 70);
+        }
         "aurora" => {
             // 3 dai sang uon luon theo chieu ngang, tron mau cool -> accent
             let (a, b) = (wcolor(w, p.cool), p.accent);
@@ -1176,7 +2131,7 @@ fn fx(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, st: &str) {
 // ------------------------------------------------------------ mau san --
 // Man tan chi ~3.5" (320x240): moi mau toi da ~5 o, so chinh >= 60px,
 // nhan >= 14px, sat vien de tan dung dien tich.
-pub const PRESETS: [(&str, &str); 24] = [
+pub const PRESETS: [(&str, &str); 26] = [
     ("neon", "Neon đôi"),
     ("hero", "Số lớn"),
     ("system", "Lưới 6 ô"),
@@ -1198,6 +2153,8 @@ pub const PRESETS: [(&str, &str); 24] = [
     ("twin", "Hai số lớn"),
     ("split", "Chia đôi"),
     ("space", "Không gian"),
+    ("nebula", "Tinh vân"),
+    ("galaxy", "Thiên hà"),
     ("bars", "Bốn thanh"),
     ("logo", "Logo AORUS"),
     ("media", "Ảnh / GIF"),
@@ -1368,6 +2325,22 @@ pub fn preset(name: &str) -> Vec<Widget> {
             ws(wd("bar", 12, 172, 140, 58, "cpu_l"), "seg"),
             ws(wd("bar", 168, 172, 140, 58, "gpu_l"), "seg"),
         ],
+        // so CPU lon giua may tinh van, 2 so phu tren tam mo ben duoi
+        "nebula" => vec![
+            full("nebula"),
+            ws(wd("value", 8, 4, 304, 150, "cpu_t"), "big"),
+            wd("panel", 2, 162, 316, 76, ""),
+            ws(wd("value", 14, 166, 140, 68, "gpu_t"), "label"),
+            ws(wd("value", 170, 166, 140, 68, "ram_l"), "label"),
+        ],
+        // thien ha o giua de lo, 4 o so lieu o 4 goc
+        "galaxy" => vec![
+            full("galaxy"),
+            ws(wd("value", 2, 2, 112, 92, "cpu_t"), "hud"),
+            ws(wd("value", 206, 2, 112, 92, "gpu_t"), "hud"),
+            ws(wd("value", 2, 146, 112, 92, "cpu_l"), "hud"),
+            ws(wd("value", 206, 146, 112, 92, "gpu_l"), "hud"),
+        ],
         // 4 thanh ngang: tai CPU, GPU, RAM, VRAM
         "bars" => {
             let mut v = vec![wd("panel", 0, 0, 320, 240, "")];
@@ -1408,10 +2381,71 @@ pub fn render<'a>(ws: &[Widget], pal: &str, d: &Data, brightness: i32, media_for
     let p = palette(pal);
     let mut cv = Canvas::new(p.bg);
     for (i, w) in ws.iter().enumerate() {
-        draw_widget(&mut cv, &p, w, d, media_for(i));
+        if w.rot.rem_euclid(360) == 0 {
+            draw_widget(&mut cv, &p, w, d, media_for(i));
+        } else {
+            draw_rotated(&mut cv, &p, w, d, media_for(i));
+        }
     }
     cv.finish(brightness);
     cv
+}
+
+/// Ve 1 thanh phan da xoay: ve tren nen den va nen trang de suy ra do phu tung diem,
+/// roi xoay quanh tam o (lay mau song tuyen) va tron vao khung hien tai.
+fn draw_rotated(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, media: Option<&[u8]>) {
+    let mut kb = Canvas::new([0, 0, 0]);
+    let mut kw = Canvas::new([255, 255, 255]);
+    draw_widget(&mut kb, p, w, d, media);
+    draw_widget(&mut kw, p, w, d, media);
+    let (cx, cy) = (w.x as f32 + w.w as f32 / 2.0, w.y as f32 + w.h as f32 / 2.0);
+    let a = (w.rot.rem_euclid(360) as f32).to_radians();
+    let (ca, sa) = (a.cos(), a.sin());
+    let rad = ((w.w * w.w + w.h * w.h) as f32).sqrt() / 2.0 + 2.0;
+    // lay mau 1 diem nguon (x, y nguyen): (mau da nhan do phu, do phu)
+    let at = |x: i32, y: i32| -> ([f32; 3], f32) {
+        if x < 0 || y < 0 || x >= W as i32 || y >= H as i32 {
+            return ([0.0; 3], 0.0);
+        }
+        let i = (y as usize * W + x as usize) * 3;
+        let mut al = 0.0;
+        let mut c = [0f32; 3];
+        for k in 0..3 {
+            c[k] = kb.px[i + k] as f32;
+            al += 1.0 - (kw.px[i + k] as f32 - c[k]) / 255.0;
+        }
+        (c, (al / 3.0).clamp(0.0, 1.0))
+    };
+    for y in ((cy - rad).floor() as i32).max(0)..((cy + rad).ceil() as i32).min(H as i32) {
+        for x in ((cx - rad).floor() as i32).max(0)..((cx + rad).ceil() as i32).min(W as i32) {
+            // diem dich -> diem nguon (xoay nguoc)
+            let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
+            let sx = dx * ca + dy * sa + cx - 0.5;
+            let sy = -dx * sa + dy * ca + cy - 0.5;
+            if sx < w.x as f32 - 1.0 || sy < w.y as f32 - 1.0 || sx > (w.x + w.w) as f32 || sy > (w.y + w.h) as f32 {
+                continue;
+            }
+            let (x0, y0) = (sx.floor() as i32, sy.floor() as i32);
+            let (fx, fy) = (sx - x0 as f32, sy - y0 as f32);
+            let mut c = [0f32; 3];
+            let mut al = 0.0;
+            for (ox, oy, k) in [(0, 0, (1.0 - fx) * (1.0 - fy)), (1, 0, fx * (1.0 - fy)), (0, 1, (1.0 - fx) * fy), (1, 1, fx * fy)] {
+                let (pc, pa) = at(x0 + ox, y0 + oy);
+                for j in 0..3 {
+                    c[j] += pc[j] * k;
+                }
+                al += pa * k;
+            }
+            if al <= 0.004 {
+                continue;
+            }
+            let i = (y as usize * W + x as usize) * 3;
+            for j in 0..3 {
+                let dst = cv.px[i + j] as f32;
+                cv.px[i + j] = (dst * (1.0 - al) + c[j]).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
 }
 
 // ------------------------------------------------------- kieu nang cao --
@@ -1700,9 +2734,11 @@ fn user_logo(w: u32, h: u32) -> Option<Vec<u8>> {
     if let Some(v) = m.get(&(w, h)) {
         return Some(v.clone());
     }
-    let sz = tree.size();
-    let s = (w as f32 / sz.width()).min(h as f32 / sz.height());
-    let (dx, dy) = ((w as f32 - sz.width() * s) / 2.0, (h as f32 - sz.height() * s) / 2.0);
+    // canh theo net ve that (khung cua file logo tai ve thuong le lech), chua 4% le
+    let bb = tree.root().abs_stroke_bounding_box();
+    let (bw, bh) = (bb.width().max(1.0), bb.height().max(1.0));
+    let s = (w as f32 * 0.96 / bw).min(h as f32 * 0.96 / bh);
+    let (dx, dy) = ((w as f32 - bw * s) / 2.0 - bb.x() * s, (h as f32 - bh * s) / 2.0 - bb.y() * s);
     let mut pm = resvg::tiny_skia::Pixmap::new(w.max(1), h.max(1))?;
     resvg::render(tree, resvg::tiny_skia::Transform::from_row(s, 0.0, 0.0, s, dx, dy), &mut pm.as_mut());
     let mask: Vec<u8> = pm.data().as_chunks::<4>().0.iter().map(|p| p[3]).collect();
