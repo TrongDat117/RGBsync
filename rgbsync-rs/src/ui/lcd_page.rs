@@ -564,6 +564,7 @@ impl RgbApp {
         let preview = div()
             .id("lcd-prev")
             .relative()
+            .flex_none()
             .w(px(LW as f32 * SC))
             .h(px(LH as f32 * SC))
             .bg(c(0x000000FF))
@@ -703,9 +704,9 @@ impl RgbApp {
             .p(px(18.))
             .flex()
             .flex_col()
-            .gap(px(10.))
             .overflow_y_scroll()
-            .child(
+            // khoi trong flex_none: cot chi cuon, khong bop preview khi cua so thap
+            .child(div().flex_none().flex().flex_col().gap(px(10.)).child(
                 div()
                     .flex()
                     .items_center()
@@ -725,7 +726,7 @@ impl RgbApp {
             .child(sec(t, tr("Thêm thành phần")))
             .child(add)
             .child(sec(t, tr("Các lớp (trên cùng nằm trên)")))
-            .child(layers);
+            .child(layers));
 
         // ------------------------------------------------ bang ben phai --
         let tab = self.lcd_tab;

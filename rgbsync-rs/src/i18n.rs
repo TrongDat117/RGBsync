@@ -311,6 +311,22 @@ const VI_EN: &[(&str, &str)] = &[
     ("Tự nhường đèn cho GCC", "Yield lighting to GCC"),
     (
         "Khi Gigabyte Control Center đang mở, app ngừng ghi đèn để không giành nhau; tắt GCC thì tự áp lại",
+        "While Gigabyte Control Center is open the app stops writing the lights so they don't fight; quit GCC and it re-applies",
+    ),
+    (
+        "Chỉ lưu được hiệu ứng chip (trừ Sóng, và khi không chỉnh riêng cổng nào).",
+        "Only chip effects can be saved (not Wave, and only when no header is set separately).",
+    ),
+    (
+        "Đang chỉnh riêng từng cổng nên app phải tự vẽ, không lưu vào chip được.",
+        "Some headers are set separately, so the app has to draw them; this can't be saved to the chip.",
+    ),
+    (
+        "Kéo để di chuyển · kéo ô cam ở góc để đổi cỡ · mũi tên: dịch (Shift ×10) · Ctrl + mũi tên: đổi cỡ · C / V: giữa ngang / dọc · [ ]: đổi lớp · Tab: chọn ô kế · Ctrl+D: nhân đôi · Delete: xoá · kéo hoặc lăn chuột trên ô số để chỉnh · thả ảnh/GIF vào khung để làm nền",
+        "Drag to move · drag the orange corner to resize · arrows: nudge (Shift ×10) · Ctrl + arrows: resize · C / V: center horizontally / vertically · [ ]: change layer · Tab: next item · Ctrl+D: duplicate · Delete: remove · drag or scroll on a number box to adjust · drop an image/GIF on the preview for a background",
+    ),
+    (
+        "Khi Gigabyte Control Center đang mở, app ngừng ghi đèn để không giành nhau; tắt GCC thì tự áp lại",
         "While Gigabyte Control Center is open the app stops writing the lights so they don't fight; it re-applies them when GCC quits",
     ),
     ("Thành phần", "Widget"),

@@ -186,7 +186,7 @@ pub(super) const RAM_ASPECT: f32 = 148.0 / 440.0;
 /// 4 thanh xep chong lech nhau nhu anh san pham: thanh truoc ro, thanh sau toi dan
 pub(super) fn ram_stack(photo: &Arc<Image>, colors: &[Rgb]) -> Div {
     let (w, dx, dy) = (226., 12., 11.);
-    let mut d = div().relative().w(px(w + 3. * dx)).h(px(w * RAM_ASPECT + 3. * dy)).mx_auto();
+    let mut d = div().relative().flex_none().w(px(w + 3. * dx)).h(px(w * RAM_ASPECT + 3. * dy)).mx_auto();
     for k in 0..4 {
         let back = 3 - k; // ve thanh sau truoc
         let shade = [0u8, 0x38, 0x60, 0x80][back];
@@ -241,7 +241,7 @@ pub(super) fn line_chart(t: &Theme, series: Vec<(Hsla, Vec<f32>)>, lo: f32, hi: 
     let grid_c = t.line;
     let warn_c = t.bad.opacity(0.7);
     let n_max = crate::sensors::HIST_LEN;
-    let mut d = div().relative().w_full().h(px(h));
+    let mut d = div().relative().flex_none().w_full().h(px(h));
     for v in &steps {
         let y = h * (1.0 - (v - lo) / (hi - lo));
         d = d.child(div().absolute().left_0().top(px(y - 7.)).w(px(LEFT - 6.)).text_right().text_size(px(10.5)).text_color(t.muted).child(format!("{v:.0}")));

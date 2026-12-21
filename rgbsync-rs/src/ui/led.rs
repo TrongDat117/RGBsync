@@ -98,6 +98,7 @@ impl RgbApp {
 
         // ---- cot phai: chinh vung dang chon
         let (key, _, name, group) = *sel;
+        let name = tr(name);
         let z = cfg.zone(key).cloned().unwrap_or_default();
         let gname = match group {
             0 => tr("Cổng ARGB 5V (3 chân) trên main"),
@@ -392,8 +393,12 @@ impl RgbApp {
                         .flex()
                         .flex_col()
                         .gap(px(18.))
-                        .child(self.led_tabs(t, cx))
-                        .child(if self.led_zones { self.zones_view(t, cfg, &st, cx).into_any_element() } else { main.into_any_element() }),
+                        .child(self.led_tabs(t, cx).flex_none())
+                        .child(div().flex_none().child(if self.led_zones {
+                            self.zones_view(t, cfg, &st, cx).into_any_element()
+                        } else {
+                            main.into_any_element()
+                        })),
                 )
                 .child(
                     div()
@@ -404,7 +409,8 @@ impl RgbApp {
                         .flex()
                         .items_center()
                         .justify_between()
-                        .child(div().text_size(px(12.)).text_color(t.muted).child(if can_save {
+                        .gap(px(16.))
+                        .child(div().flex_1().min_w_0().text_size(px(12.)).text_color(t.muted).child(if can_save {
                             tr("Lưu vào chip để giữ đèn khi tắt app / khởi động lại.")
                         } else {
                             tr("Chỉ lưu được hiệu ứng chip (trừ Sóng, và khi không chỉnh riêng cổng nào).")
@@ -412,6 +418,7 @@ impl RgbApp {
                         .child(
                             div()
                                 .id("save")
+                                .flex_none()
                                 .px(px(16.))
                                 .py(px(9.))
                                 .rounded(px(2.))

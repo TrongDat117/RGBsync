@@ -247,9 +247,9 @@ impl RgbApp {
             .flex()
             .flex_col()
             .gap(px(14.))
-            .child(stats)
-            .child(chart_panel)
-            .child(div().flex().gap(px(14.)).items_start().child(disk_panel).child(proc_panel))
+            .child(stats.flex_none())
+            .child(chart_panel.flex_none())
+            .child(div().flex_none().flex().gap(px(14.)).items_start().child(disk_panel).child(proc_panel))
     }
 
     pub(super) fn disk_card(&self, t: &Theme, d: &crate::disks::Disk, dot: Hsla) -> Div {
