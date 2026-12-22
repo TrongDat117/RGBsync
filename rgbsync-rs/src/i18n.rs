@@ -287,6 +287,7 @@ const VI_EN: &[(&str, &str)] = &[
     ("Neon chuyển sắc", "Neon gradient"),
     ("Đồng hồ kim", "Dial"),
     ("Vòng đôi", "Dual ring"),
+    ("Đang chọn {} thành phần: chỉnh ở đây áp dụng cho tất cả", "{} widgets selected: changes here apply to all of them"),
     ("Vạch tia", "Tick ring"),
     ("Bánh donut", "Donut"),
     ("Cung mảnh", "Thin arc"),
@@ -389,8 +390,8 @@ const VI_EN: &[(&str, &str)] = &[
     ("Màu chữ", "Text colour"),
     ("Màu nhãn", "Label colour"),
     (
-        "Kéo để di chuyển · kéo ô cam ở góc để đổi cỡ (giữ Shift: giữ tỉ lệ) · R / Shift+R: xoay ±15° · mũi tên: dịch (Shift ×10) · Ctrl + mũi tên: đổi cỡ · C / V: giữa ngang / dọc · [ ]: đổi lớp · Tab: chọn ô kế · Ctrl+D: nhân đôi · Delete: xoá · kéo hoặc lăn chuột trên ô số để chỉnh · thả ảnh/GIF vào khung để làm nền",
-        "Drag to move · drag the orange corner to resize (hold Shift to keep the ratio) · R / Shift+R: rotate ±15° · arrows: nudge (Shift ×10) · Ctrl + arrows: resize · C / V: centre horizontally / vertically · [ ]: change layer · Tab: next widget · Ctrl+D: duplicate · Delete: remove · drag or scroll on a number to change it · drop an image/GIF to set the background",
+        "Kéo để di chuyển · Ctrl+bấm: chọn nhiều · Ctrl+A: chọn hết · kéo ô cam ở góc để đổi cỡ (giữ Shift: giữ tỉ lệ) · R / Shift+R: xoay ±15° · mũi tên: dịch (Shift ×10) · Ctrl + mũi tên: đổi cỡ · C / V: giữa ngang / dọc · [ ]: đổi lớp · Tab: chọn ô kế · Ctrl+D: nhân đôi · Delete: xoá · kéo hoặc lăn chuột trên ô số để chỉnh · thả ảnh/GIF vào khung để làm nền",
+        "Drag to move · Ctrl+click: select several · Ctrl+A: select all · drag the orange corner to resize (hold Shift to keep the ratio) · R / Shift+R: rotate ±15° · arrows: nudge (Shift ×10) · Ctrl + arrows: resize · C / V: centre horizontally / vertically · [ ]: change layer · Tab: next widget · Ctrl+D: duplicate · Delete: remove · drag or scroll on a number to change it · drop an image/GIF to set the background",
     ),
     ("Tên linh kiện", "Part name"),
     ("Trang trí", "Decoration"),

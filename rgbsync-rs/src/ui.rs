@@ -198,6 +198,8 @@ pub struct RgbApp {
     chart_kind: u8,
     /// trang man hinh tan: thanh phan dang chon, dang keo, anh xem truoc
     lcd_sel: Option<usize>,
+    /// cac thanh phan chon them bang Ctrl+bam (khong gom lcd_sel)
+    lcd_multi: Vec<usize>,
     lcd_drag: Option<lcd_page::LcdDrag>,
     lcd_img: Option<Arc<gpui::RenderImage>>,
     lcd_thumbs: Option<(String, Vec<Arc<gpui::RenderImage>>)>,
@@ -264,6 +266,7 @@ impl RgbApp {
             picker: std::env::args().any(|a| a == "--picker").then_some("ecol"),
             chart_kind: if std::env::args().any(|a| a == "--chart-disk") { 2 } else { 0 },
             lcd_sel: None,
+            lcd_multi: Vec::new(),
             lcd_drag: None,
             lcd_img: None,
             lcd_thumbs: None,

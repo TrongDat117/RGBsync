@@ -47,6 +47,10 @@ thread_local! {
     static TEXT_A: Cell<f32> = const { Cell::new(1.0) };
     /// vung cat [x0, y0, x1, y1) khi ve (chu chay)
     static CLIP: Cell<Option<[i32; 4]>> = const { Cell::new(None) };
+    /// Some = chi do vung chu [x0, y0, x1, y1], khong ve
+    static INK: Cell<Option<[f32; 4]>> = const { Cell::new(None) };
+    /// doi chu vao trong khung (dx, dy)
+    static TEXT_OFF: Cell<(f32, f32)> = const { Cell::new((0.0, 0.0)) };
 }
 
 fn win_fonts_dir() -> std::path::PathBuf {
@@ -682,6 +686,22 @@ impl Canvas {
 
     /// Ve chu: (x, y) = dinh chu hoa. Tra ve do rong.
     pub fn text(&mut self, s: &str, size: f32, x: f32, y: f32, c: C3, b: bool) -> f32 {
+        if let Some(k) = INK.with(|i| i.get()) {
+            let w = self.text_w(s, size, b);
+            if w > 0.0 {
+                INK.with(|i| {
+                    i.set(Some([
+                        k[0].min(x),
+                        k[1].min(y + size * 0.18),
+                        k[2].max(x + w),
+                        k[3].max(y + size * if s.contains(['g', 'j', 'p', 'q', 'y', 'Q', ',']) { 0.9 } else { 0.72 }),
+                    ]))
+                });
+            }
+            return w;
+        }
+        let (ox, oy) = TEXT_OFF.with(|o| o.get());
+        let (x, y) = (x + ox, y + oy);
         let base = y + size * 0.72;
         let italic = CUR_STYLE.with(|c| c.get().1);
         let ta = TEXT_A.with(|c| c.get());
@@ -961,6 +981,67 @@ fn kbox(y: f32, hh: f32, k: f32) -> (f32, f32) {
     (y + hh * (1.0 - k) / 2.0, hh * k)
 }
 
+/// Chu phong to (co > 100% hoac phong rieng) phai nam trong khung cua thanh phan:
+/// con cho thi doi vao, het cho thi thu nho lai. Tra ve (ban da thu nho neu can, do doi chu).
+fn fit_text(p: &Palette, w: &Widget, d: &Data) -> (Option<Widget>, (f32, f32)) {
+    let texty = matches!(w.kind.as_str(), "gauge" | "value" | "bar" | "graph" | "clock" | "date" | "info" | "text");
+    if !texty || style_of(w) == "ticker" || (w.nsz <= 100 && w.lsz <= 100 && w.font.is_empty()) {
+        return (None, (0.0, 0.0));
+    }
+    let (x0, y0, x1, y1) = (w.x as f32, w.y as f32, (w.x + w.w) as f32, (w.y + w.h) as f32);
+    let mut cv = Canvas::new([0, 0, 0]);
+    let one_line = matches!(
+        (w.kind.as_str(), style_of(w)),
+        ("text" | "info", _) | ("date", "short" | "long" | "num") | ("clock", "hm" | "hms" | "12h") | ("bar", "battery") | ("value", "minimal" | "row")
+    );
+    // None = khong vua; Some = do doi de nam gon trong khung
+    let mut probe = |t: &Widget| -> Option<(f32, f32)> {
+        INK.with(|i| i.set(Some([f32::MAX, f32::MAX, f32::MIN, f32::MIN])));
+        let old = CLIP.with(|c| c.replace(Some([0; 4])));
+        draw_widget_inner(&mut cv, p, t, d, None);
+        CLIP.with(|c| c.set(old));
+        let [a0, b0, a1, b1] = INK.with(|i| i.take())?;
+        if a1 < a0 {
+            return Some((0.0, 0.0));
+        }
+        if a1 - a0 > x1 - x0 + 1.0 || b1 - b0 > y1 - y0 + 1.0 {
+            return None;
+        }
+        let shift = |lo: f32, hi: f32, e0: f32, e1: f32| if lo < e0 { e0 - lo } else { (e1 - hi).min(0.0) };
+        let dy = shift(b0, b1, y0, y1);
+        // 1 dong chu bi tran: dat giua khung theo chieu doc
+        let dy = if one_line && (dy != 0.0 || t.nsz < w.nsz) { (y0 + y1 - b0 - b1) / 2.0 } else { dy };
+        Some((shift(a0, a1, x0, x1), dy))
+    };
+    let scaled = |k: f32| {
+        let mut t = w.clone();
+        // thanh ngang: chua cho cho than thanh ben duoi hang chu
+        let cap = if w.kind == "bar" && !matches!(style_of(w), "vert" | "battery") { 190.0 } else { 300.0 };
+        t.nsz = ((nk(w) * 100.0).min(cap) * k).max(30.0) as i32;
+        // thu so truoc; chi khi so da nho han moi thu ca nhan
+        t.lsz = ((lk(w) * 100.0).min(cap) * (t.nsz as f32 / 60.0).min(1.0)).max(30.0) as i32;
+        t
+    };
+    let full = scaled(1.0);
+    if let Some(off) = probe(&full) {
+        return (Some(full), off);
+    }
+    let (mut lo, mut hi) = (0.2f32, 1.0f32);
+    let mut best = (scaled(lo), (0.0, 0.0));
+    for _ in 0..6 {
+        let k = (lo + hi) / 2.0;
+        let t = scaled(k);
+        match probe(&t) {
+            Some(off) => {
+                lo = k;
+                best = (t, off);
+            }
+            None => hi = k,
+        }
+    }
+    (Some(best.0), best.1)
+}
+
 /// Ve 1 widget. `media`: khung hinh anh/GIF hien tai da co dung kich thuoc w x h.
 pub fn draw_widget(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, media: Option<&[u8]>) {
     let fp = font_pair(&w.font);
@@ -978,7 +1059,10 @@ pub fn draw_widget(cv: &mut Canvas, p: &Palette, w: &Widget, d: &Data, media: Op
         _ => 0,
     };
     let old_s = CUR_STYLE.with(|c| c.replace((wm, w.italic)));
-    draw_widget_inner(cv, p, w, d, media);
+    let (fitted, off) = fit_text(p, w, d);
+    let old_o = TEXT_OFF.with(|o| o.replace(off));
+    draw_widget_inner(cv, p, fitted.as_ref().unwrap_or(w), d, media);
+    TEXT_OFF.with(|o| o.set(old_o));
     CUR_FONT.with(|c| c.set(old));
     CUR_LETTERS.with(|c| c.set(old_l));
     CUR_STYLE.with(|c| c.set(old_s));

@@ -485,6 +485,27 @@ pub fn dev_png(a: &[String]) {
             Widget { rot: 90, ..w("value", 30, 130, 110, 100, "gpu_t", "hud") },
             Widget { rot: -12, ..w("bar", 150, 168, 160, 50, "cpu_l", "seg") },
         ],
+        // chu phong het co: phai nam trong khung (nen to = khung). --font <phong>, --st <kieu so lieu>
+        "qa:big" => {
+            let (f, st) = (opt("--font").unwrap_or_default(), opt("--st").unwrap_or_default());
+            [
+                w("value", 6, 6, 98, 76, "cpu_t", &st),
+                w("value", 110, 6, 98, 76, "gpu_t", "big"),
+                w("gauge", 214, 6, 100, 76, "cpu_t", "arc"),
+                w("clock", 6, 92, 98, 50, "", "hm"),
+                w("clock", 110, 92, 98, 60, "", "full"),
+                w("date", 214, 92, 100, 40, "", "short"),
+                w("bar", 6, 160, 150, 34, "cpu_l", "seg"),
+                w("bar", 164, 160, 150, 34, "cpu_l", "battery"),
+                w("graph", 6, 200, 150, 36, "cpu_t", "area"),
+                w("text", 164, 200, 150, 36, "", "plain"),
+            ]
+            .into_iter()
+            .flat_map(|v| {
+                [Widget { color: "#303848".into(), ..w("panel", v.x, v.y, v.w, v.h, "", "solid") }, Widget { nsz: 300, lsz: 150, font: f.clone(), ..v }]
+            })
+            .collect()
+        }
         "qa:gauge2" => vec![
             w("gauge", 6, 4, 150, 112, "cpu_t", "bars"),
             w("gauge", 164, 4, 150, 112, "gpu_l", "donut"),

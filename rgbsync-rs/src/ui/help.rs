@@ -117,6 +117,8 @@ const TOPICS: [(&str, &str, Lines); 8] = [
             ("Ctrl + mũi tên|Đổi cỡ (Shift: 10)", "Ctrl + arrows|Resize (Shift: 10)"),
             ("C / V|Căn giữa ngang / dọc", "C / V|Centre horizontally / vertically"),
             ("[  ]|Xuống lớp / lên lớp", "[  ]|Layer down / up"),
+            ("Ctrl + bấm|Chọn thêm / bỏ bớt thành phần, rồi kéo hoặc chỉnh cùng lúc", "Ctrl + click|Add or remove a widget, then move or edit them together"),
+            ("Ctrl+A|Chọn hết", "Ctrl+A|Select all"),
             ("Tab / Shift+Tab|Chọn thành phần kế / trước", "Tab / Shift+Tab|Select next / previous widget"),
             ("Ctrl+D|Nhân đôi", "Ctrl+D|Duplicate"),
             ("Delete|Xoá thành phần", "Delete|Remove widget"),
