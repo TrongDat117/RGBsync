@@ -41,9 +41,17 @@ impl RgbApp {
                     div()
                         .flex()
                         .items_end()
-                        .justify_between()
-                        .child(div().flex().flex_col().child(label(t, title)).child(div().text_size(px(11.5)).text_color(t.muted).child(sub)))
-                        .child(div().font_family(DISPLAY).text_size(px(32.)).font_weight(FontWeight::BOLD).text_color(big_c).child(big)),
+                        .gap(px(8.))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .child(label(t, title))
+                                .child(div().text_size(px(11.5)).text_color(t.muted).overflow_hidden().text_ellipsis().whitespace_nowrap().child(sub)),
+                        )
+                        .child(div().flex_none().font_family(DISPLAY).text_size(px(32.)).font_weight(FontWeight::BOLD).text_color(big_c).child(big)),
                 )
                 .child(m)
                 .children(rows)

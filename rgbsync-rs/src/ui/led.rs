@@ -216,6 +216,34 @@ impl RgbApp {
         div().flex().gap(px(22.)).child(list).child(ed)
     }
 
+    /// O chinh nguong nhiet (buoc 5 do; nguong nong luon cao hon nguong lanh it nhat 10 do)
+    fn temp_limit(&self, t: &Theme, name: &str, hot: bool, cur: i32, cx: &mut Context<Self>) -> Div {
+        let btn = |d: i32, cx: &mut Context<Self>| {
+            self.small_btn(t, (if hot { "tl-h" } else { "tl-c" }, (d + 5) as usize), if d < 0 { "−5" } else { "+5" }, false).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.set(move |c| {
+                        let (lo, hi) = (c.temp.low as i32, c.temp.high as i32);
+                        if hot {
+                            c.temp.high = (hi + d).clamp(lo + 10, 100) as _;
+                        } else {
+                            c.temp.low = (lo + d).clamp(20, hi - 10) as _;
+                        }
+                    });
+                    cx.notify();
+                },
+            ))
+        };
+        let (less, more) = (btn(-5, cx), btn(5, cx));
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(div().text_size(px(12.5)).text_color(t.text2).child(name.to_string()))
+            .child(less)
+            .child(div().min_w(px(44.)).text_center().font_weight(FontWeight::SEMIBOLD).child(format!("{cur}°C")))
+            .child(more)
+    }
+
     // ------------------------------------------------------------- LED --
     pub(super) fn page_led(&self, t: &Theme, cfg: &Config, cx: &mut Context<Self>) -> impl IntoElement {
         let st = self.eng.status();
@@ -282,22 +310,30 @@ impl RgbApp {
             "temp" => {
                 let srcs = [("cpu".to_string(), "CPU"), ("gpu".into(), "GPU"), ("max".into(), tr("Cao nhất"))];
                 let v = temp_value(cfg, &self.eng.sensors());
-                main = main
-                    .child(label(t, tr("Nguồn nhiệt")))
-                    .child(self.seg(t, "tsrc", &srcs, cfg.temp.source.clone(), |c, v| c.temp.source = v, cx))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(12.))
-                            .child(div().size(px(36.)).rounded(px(2.)).bg(col(temp_color(cfg, v))))
-                            .child(div().font_family(DISPLAY).text_size(px(26.)).font_weight(FontWeight::BOLD).child(fmt(v, 0, "°C")))
-                            .child(div().text_color(t.muted).text_size(px(12.)).child(tf("lạnh ≤ {}°  ·  nóng ≥ {}°", &[&cfg.temp.low, &cfg.temp.high]))),
-                    )
-                    .child(label(t, tr("Màu lạnh")))
-                    .child(self.swatches(t, "tcold", &cfg.temp.cold, |c, v| c.temp.cold = v, cx))
-                    .child(label(t, tr("Màu nóng")))
-                    .child(self.swatches(t, "thot", &cfg.temp.hot, |c, v| c.temp.hot = v, cx));
+                main =
+                    main.child(label(t, tr("Nguồn nhiệt")))
+                        .child(self.seg(t, "tsrc", &srcs, cfg.temp.source.clone(), |c, v| c.temp.source = v, cx))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(12.))
+                                .child(div().size(px(36.)).rounded(px(2.)).bg(col(temp_color(cfg, v))))
+                                .child(div().font_family(DISPLAY).text_size(px(26.)).font_weight(FontWeight::BOLD).child(fmt(v, 0, "°C")))
+                                .child(div().text_color(t.muted).text_size(px(12.)).child(tf("lạnh ≤ {}°  ·  nóng ≥ {}°", &[&cfg.temp.low, &cfg.temp.high]))),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .gap(px(26.))
+                                .child(self.temp_limit(t, tr("Lạnh từ"), false, cfg.temp.low as i32, cx))
+                                .child(self.temp_limit(t, tr("Nóng từ"), true, cfg.temp.high as i32, cx)),
+                        )
+                        .child(label(t, tr("Màu lạnh")))
+                        .child(self.swatches(t, "tcold", &cfg.temp.cold, |c, v| c.temp.cold = v, cx))
+                        .child(label(t, tr("Màu nóng")))
+                        .child(self.swatches(t, "thot", &cfg.temp.hot, |c, v| c.temp.hot = v, cx));
             }
             _ => {
                 main = main.child(div().text_color(t.muted).child(tr("Đèn đang tắt (main, RAM, card), trừ các vùng đang chỉnh riêng ở tab Từng vùng.")));

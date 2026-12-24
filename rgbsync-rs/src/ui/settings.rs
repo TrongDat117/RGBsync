@@ -17,12 +17,13 @@ impl RgbApp {
                 .child(
                     div()
                         .flex_1()
+                        .min_w_0()
                         .flex()
                         .flex_col()
                         .child(div().font_weight(FontWeight::SEMIBOLD).child(title.to_string()))
                         .child(div().text_size(px(11.5)).text_color(t.muted).child(sub)),
                 )
-                .child(ctl)
+                .child(div().flex_none().child(ctl))
         };
         let autostart = self.autostart;
         let auto_btn = div()
@@ -52,6 +53,7 @@ impl RgbApp {
             .child(
                 panel(t)
                     .flex_1()
+                    .min_w_0()
                     .p(px(22.))
                     .flex()
                     .flex_col()
@@ -93,7 +95,8 @@ impl RgbApp {
             )
             .child(
                 panel(t)
-                    .w(px(420.))
+                    .w(px(400.))
+                    .flex_none()
                     .p(px(22.))
                     .flex()
                     .flex_col()

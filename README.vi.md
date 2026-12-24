@@ -48,11 +48,12 @@ Main/RAM/card khác có thể chạy nếu dùng cùng chip (IT5711/IT8297, ENE,
 
 ### Màn hình tản nước (Thermalright Frozen Warframe SE)
 - Trình sửa kéo thả, xem trước trực tiếp phóng 1,5×: kéo, đổi cỡ (ô ở góc), đường gióng hút vào mép màn và thành phần khác, hoàn tác / làm lại.
-- Bảng bên phải chia 3 tab: **Thành phần** (vị trí, kích thước, kiểu, số liệu, nhãn, chữ), **Mẫu & bố cục**, **Cài đặt màn**.
-- Chỉnh chi tiết từng thành phần: ô X / Y / rộng / cao kéo ngang hoặc lăn chuột để đổi, cỡ số và cỡ nhãn (30–300%), màu số / nhãn / vòng, ẩn hiện nhãn và đơn vị, chọn số liệu cho vòng trong của vòng đôi.
+- Bảng bên phải chia 3 tab: **Thành phần** (vị trí, kích thước, góc xoay, kiểu, số liệu, nhãn, chữ, phông), **Mẫu & bố cục**, **Cài đặt màn**.
+- Chỉnh chi tiết từng thành phần: ô X / Y / rộng / cao kéo ngang hoặc lăn chuột để đổi, cỡ số và cỡ nhãn (30–300%), màu số / nhãn / vòng (bảng màu hoặc dải màu tự chọn), phông chữ (có sẵn, của Windows hoặc tự cài), đậm / nghiêng, ẩn hiện nhãn và đơn vị, chọn số liệu cho vòng trong của vòng đôi.
+- Ctrl + bấm (hoặc Ctrl+A) chọn nhiều thành phần để kéo, đổi cỡ, chỉnh cùng lúc; giữ Shift khi đổi cỡ để giữ tỉ lệ; R / Shift+R xoay.
 - Phím tắt: mũi tên dịch (Shift ×10), Ctrl + mũi tên đổi cỡ, C / V căn giữa, `[` `]` đổi lớp, Tab chọn ô kế, Ctrl+D nhân đôi, Delete xoá, Ctrl+Z / Ctrl+Y hoàn tác / làm lại.
-- 16 màn dựng sẵn làm cho cỡ màn 3,5" (số to, mỗi màn tối đa ~5 ô), chọn bằng ảnh thu nhỏ: neon đôi, số lớn, lưới 6 ô, nửa vòng lớn, đồng hồ tốc độ, vòng đôi, HUD chiến đấu, cực quang, đồng hồ kim, radar, tàn lửa, ma trận, ảnh / GIF ...; 6 bộ màu.
-- 12 loại thành phần, mỗi loại nhiều kiểu: vòng đo (cung, vòng kín, nửa vòng, khối LED, neon, đồng hồ kim, vòng đôi), số liệu (nhãn trên, số lớn, khung HUD, ô màu), thanh, đồ thị (10 phút), đồng hồ, ngày, tên linh kiện, chữ, khung nền, nền chạy (cực quang, dải màu, radar, tàn lửa, ma trận, sao bay, lửa, plasma), trang trí (góc HUD, lưới kỹ thuật, tổ ong, vạch quét, vòng xoay, đường kẻ), ảnh / GIF.
+- 26 màn dựng sẵn làm cho cỡ màn 3,5" (số to, mỗi màn tối đa ~5 ô), chọn bằng ảnh thu nhỏ: neon đôi, số lớn, lưới 6 ô, nửa vòng lớn, đồng hồ tốc độ, vòng đôi, HUD chiến đấu, cực quang, đồng hồ kim, radar, tàn lửa, ma trận, ảnh / GIF ...; 6 bộ màu.
+- 12 loại thành phần, mỗi loại nhiều kiểu: vòng đo (cung, vòng kín, nửa vòng, khối LED, neon, đồng hồ kim, vòng đôi), số liệu (nhãn trên, số lớn, khung HUD, ô màu), thanh, đồ thị (10 phút), đồng hồ, ngày, tên linh kiện, chữ, khung nền, nền chạy (cực quang, dải màu, radar, tàn lửa, ma trận, sao bay, lửa, plasma, tinh vân, thiên hà), trang trí (góc HUD, lưới kỹ thuật, tổ ong, vạch quét, vòng xoay, đường kẻ), ảnh / GIF.
 - Số liệu: nhiệt / tải CPU, GPU, RAM, ổ đĩa, xung, công suất / quạt GPU, VRAM, RAM theo GB, mạng tải xuống / lên.
 - Ô gõ chữ dùng bộ gõ của Windows (gõ tiếng Việt qua Unikey / IME được).
 - Lưu bố cục trong app, xuất / mở file `.json`, tự xoay vòng các màn 10–60 giây.
@@ -62,7 +63,7 @@ Main/RAM/card khác có thể chạy nếu dùng cùng chip (IT5711/IT8297, ENE,
 
 ### App
 - Khay hệ thống, đóng cửa sổ thì ẩn xuống khay, chỉ chạy một bản.
-- Tự nhường Gigabyte Control Center: khi GCC (hoặc RGB Fusion) đang chạy, app ngừng ghi đèn main, RAM, card để hai bên không giành nhau, hiện nhãn vàng "Đang nhường đèn cho GCC", và tự áp lại đèn vài giây sau khi GCC tắt. Tắt được trong Cài đặt.
+- Tự nhường Gigabyte Control Center: khi GCC (hoặc RGB Fusion) đang chạy, app ngừng ghi đèn main, RAM, card để hai bên không giành nhau, hiện nhãn vàng "Nhường đèn cho GCC", và tự áp lại đèn vài giây sau khi GCC tắt. Tắt được trong Cài đặt.
 - Khởi động cùng Windows qua Task Scheduler (quyền cao nhất, không hỏi UAC lúc bật máy).
 - Tiếng Việt / tiếng Anh (đổi trong Cài đặt; lần đầu lấy theo ngôn ngữ Windows).
 - Giao diện sáng / tối, chữ Chakra Petch đủ dấu tiếng Việt.

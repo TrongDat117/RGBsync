@@ -48,11 +48,12 @@ Other boards, RAM or cards may work if they use the same chips (IT5711/IT8297, E
 
 ### Cooler screen (Thermalright Frozen Warframe SE)
 - Drag-and-drop editor with a live 1.5× preview: move, resize (handle in the corner), snap guides to screen edges and other components, undo / redo.
-- Side panel in three tabs: **Widget** (position, size, style, data, label, text), **Presets & layouts**, **Screen settings**.
-- Fine control per widget: X / Y / width / height fields you can drag sideways or scroll over, number size and label size (30–300%), number / label / ring colours, show or hide label and unit, inner-ring source for the dual ring.
+- Side panel in three tabs: **Widget** (position, size, rotation, style, data, label, text, font), **Presets & layouts**, **Screen settings**.
+- Fine control per widget: X / Y / width / height fields you can drag sideways or scroll over, number size and label size (30–300%), number / label / ring colours (palette or any hue), font (built-in, Windows or any installed font), weight and italic, show or hide label and unit, inner-ring source for the dual ring.
+- Ctrl + click (or Ctrl+A) selects several widgets to move, resize and edit together; hold Shift while resizing to keep the ratio; R / Shift+R rotates.
 - Keyboard: arrows nudge (Shift ×10), Ctrl + arrows resize, C / V centre, `[` `]` change layer, Tab cycles widgets, Ctrl+D duplicate, Delete remove, Ctrl+Z / Ctrl+Y undo / redo.
-- 16 ready-made screens sized for the 3.5" panel (big numbers, at most ~5 widgets each), picked from thumbnails: twin neon, big number, 6-tile grid, big half dial, speedometers, dual ring, combat HUD, aurora, analog clock, radar, embers, matrix, image / GIF ...; 6 colour palettes.
-- 12 component types, each with its own styles: gauge (arc, ring, half, LED blocks, neon, dial, dual ring), number (label, big, HUD frame, colour tile), bar, graph (10 min history), clock, date, part name, text, panel, animated background (aurora, color flow, radar, embers, matrix, stars, fire, plasma), decoration (HUD corners, tech grid, honeycomb, scanline, spinner, divider), image / GIF.
+- 26 ready-made screens sized for the 3.5" panel (big numbers, at most ~5 widgets each), picked from thumbnails: twin neon, big number, 6-tile grid, big half dial, speedometers, dual ring, combat HUD, aurora, analog clock, radar, embers, matrix, image / GIF ...; 6 colour palettes.
+- 12 component types, each with its own styles: gauge (arc, ring, half, LED blocks, neon, dial, dual ring), number (label, big, HUD frame, colour tile), bar, graph (10 min history), clock, date, part name, text, panel, animated background (aurora, color flow, radar, embers, matrix, stars, fire, plasma, nebula, galaxy), decoration (HUD corners, tech grid, honeycomb, scanline, spinner, divider), image / GIF.
 - Data: CPU / GPU / RAM / drive temperature, load, clocks, GPU power / fan, VRAM, RAM in GB, network down / up.
 - Text fields work with the Windows input method (Vietnamese via Unikey / IME).
 - Save layouts in the app, export / import them as `.json`, auto-rotate between screens every 10–60 s.

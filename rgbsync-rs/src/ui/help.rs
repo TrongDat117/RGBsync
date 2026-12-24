@@ -98,16 +98,20 @@ const TOPICS: [(&str, &str, Lines); 8] = [
                 "The left side is the 320×240 preview: click to select, drag to move, drag the orange corner to resize, drop an image / GIF to set the background.",
             ),
             (
-                "Tab Thành phần: vị trí, kích thước, kiểu, số liệu, nhãn, cỡ số, cỡ nhãn, màu số, màu nhãn, ẩn nhãn / đơn vị.",
-                "Widget tab: position, size, style, data source, label, number size, label size, number colour, label colour, hide label / unit.",
+                "Tab Thành phần: vị trí, kích thước, kiểu, số liệu, nhãn, phông chữ (kể cả phông cài thêm), đậm / nghiêng, cỡ số, cỡ nhãn, màu, ẩn nhãn / đơn vị. Chữ to quá thì tự nằm gọn trong khung: muốn to nữa thì kéo khung rộng ra.",
+                "Widget tab: position, size, style, data source, label, font (including fonts you install), weight / italic, number size, label size, colours, hide label / unit. Oversized text stays inside its box: enlarge the box to go bigger.",
             ),
             (
                 "Ô số (X, Y, Rộng, Cao, Cỡ…): bấm giữ rồi kéo ngang, hoặc lăn chuột lên ô, để đổi nhanh. Shift = bước lớn.",
                 "Number fields (X, Y, Width, Height, Size…): press and drag sideways, or scroll over the field. Shift = bigger steps.",
             ),
             (
-                "Tab Mẫu & bố cục: 16 mẫu có sẵn, lưu bố cục của mày, xuất / mở file .json.",
-                "Presets & layouts tab: 16 ready-made screens, save your own layouts, export / open .json files.",
+                "Ô gõ chữ: bấm để đặt con trỏ, kéo hoặc Shift + mũi tên để bôi đen, bấm đúp chọn hết, Ctrl+C / X / V sao chép / cắt / dán. Enter lưu, Esc huỷ.",
+                "Text fields: click to place the caret, drag or Shift + arrows to select, double-click to select all, Ctrl+C / X / V to copy / cut / paste. Enter saves, Esc cancels.",
+            ),
+            (
+                "Tab Mẫu & bố cục: 26 mẫu có sẵn, lưu bố cục riêng, xuất / mở file .json.",
+                "Presets & layouts tab: 26 ready-made screens, save your own layouts, export / open .json files.",
             ),
             (
                 "Tab Cài đặt màn: bộ màu, độ sáng, xoay 180°, xoay vòng các màn, cảnh báo quá nóng, tự tắt khi khoá máy / không dùng / ban đêm.",
@@ -115,6 +119,8 @@ const TOPICS: [(&str, &str, Lines); 8] = [
             ),
             ("Mũi tên|Dịch 1 điểm (Shift: 10)", "Arrows|Nudge 1 px (Shift: 10)"),
             ("Ctrl + mũi tên|Đổi cỡ (Shift: 10)", "Ctrl + arrows|Resize (Shift: 10)"),
+            ("Shift + kéo góc|Đổi cỡ giữ tỉ lệ", "Shift + drag corner|Resize keeping the ratio"),
+            ("R / Shift+R|Xoay 15°", "R / Shift+R|Rotate 15°"),
             ("C / V|Căn giữa ngang / dọc", "C / V|Centre horizontally / vertically"),
             ("[  ]|Xuống lớp / lên lớp", "[  ]|Layer down / up"),
             ("Ctrl + bấm|Chọn thêm / bỏ bớt thành phần, rồi kéo hoặc chỉnh cùng lúc", "Ctrl + click|Add or remove a widget, then move or edit them together"),
@@ -172,7 +178,7 @@ const TOPICS: [(&str, &str, Lines); 8] = [
                 "\"Not connected\": the app isn't running as Admin, or the PawnIO driver isn't installed. Reopen the app as Admin.",
             ),
             (
-                "\"Đang nhường đèn cho GCC\": Gigabyte Control Center đang mở nên app tạm ngừng ghi đèn để hai bên không giành nhau. Thoát hẳn GCC (cả biểu tượng ở khay) là app tự áp lại đèn sau vài giây. Tắt tính năng này ở Cài đặt nếu muốn.",
+                "\"Nhường đèn cho GCC\": Gigabyte Control Center đang mở nên app tạm ngừng ghi đèn để hai bên không giành nhau. Thoát hẳn GCC (cả biểu tượng ở khay) là app tự áp lại đèn sau vài giây. Tắt tính năng này ở Cài đặt nếu muốn.",
                 "\"Yielding lighting to GCC\": Gigabyte Control Center is open, so the app stops writing the lights so the two don't fight. Quit GCC completely (tray icon too) and the app re-applies its lighting within a few seconds. You can turn this off in Settings.",
             ),
             (

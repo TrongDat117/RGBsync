@@ -211,6 +211,14 @@ pub struct RgbApp {
     /// tab ben phai trang man tan: 0 thanh phan, 1 mau, 2 cai dat
     lcd_tab: u8,
     lcd_scrub: Option<lcd_page::LcdScrub>,
+    /// thao tac lap (mui ten, lan chuot...) gan nhat: gop vao 1 buoc Hoan tac
+    lcd_last: Option<(String, Instant)>,
+    /// lan cuoi cuon bang ben phai (de o so khong an nham con lan)
+    lcd_scrolled: Option<Instant>,
+    /// bo cuc da luu dang cho bam lan 2 de xoa
+    lcd_del_ask: Option<(usize, Instant)>,
+    /// danh sach phong da cai dang mo
+    lcd_fonts_open: bool,
     /// tro giup dang mo: muc nao
     help: Option<u8>,
     app_focus: gpui::FocusHandle,
@@ -277,6 +285,10 @@ impl RgbApp {
             lcd_focus: cx.focus_handle(),
             lcd_tab: 0,
             lcd_scrub: None,
+            lcd_last: None,
+            lcd_scrolled: None,
+            lcd_del_ask: None,
+            lcd_fonts_open: false,
             help: None,
             app_focus: cx.focus_handle(),
         }
@@ -495,20 +507,22 @@ impl RgbApp {
                     .gap(px(10.))
                     .child(self.brand_mark(cfg))
                     .child(div().font_family(DISPLAY).text_size(px(17.)).font_weight(FontWeight::BOLD).child("RGBSYNC"))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.))
-                            .px(px(10.))
-                            .py(px(4.))
-                            .rounded(px(2.))
-                            .bg(t.seg_bg)
-                            .text_size(px(11.5))
-                            .text_color(t.text2)
-                            .child(div().size(px(7.)).rounded(px(4.)).bg(if st.board_ok { t.ok } else { t.bad }))
-                            .child(if st.board_ok { tr("Bo mạch đã kết nối") } else { tr("Chưa kết nối") }),
-                    )
+                    .when(!st.gcc, |d| {
+                        d.child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .px(px(10.))
+                                .py(px(4.))
+                                .rounded(px(2.))
+                                .bg(t.seg_bg)
+                                .text_size(px(11.5))
+                                .text_color(t.text2)
+                                .child(div().size(px(7.)).rounded(px(4.)).bg(if st.board_ok { t.ok } else { t.bad }))
+                                .child(if st.board_ok { tr("Bo mạch đã kết nối") } else { tr("Chưa kết nối") }),
+                        )
+                    })
                     // GCC dang mo: app tam ngung ghi den; bam de xem giai thich
                     .when(st.gcc, |d| {
                         d.child(
@@ -527,7 +541,7 @@ impl RgbApp {
                                 .text_size(px(11.5))
                                 .text_color(t.text)
                                 .child(div().size(px(7.)).rounded(px(4.)).bg(t.warm))
-                                .child(tr("Đang nhường đèn cho GCC"))
+                                .child(tr("Nhường đèn cho GCC"))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.help = Some(help::TOPIC_TROUBLE);
                                     cx.notify();
@@ -536,7 +550,7 @@ impl RgbApp {
                     }),
             )
             // vung keo cua so
-            .child(div().flex_1().h_full().window_control_area(WindowControlArea::Drag))
+            .child(div().flex_1().min_w(px(8.)).h_full().window_control_area(WindowControlArea::Drag))
             .child(div().flex().gap(px(4.)).children(nav.iter().map(|(p, name, ic)| {
                 let sel = *p == self.page;
                 let p = *p;
@@ -548,7 +562,7 @@ impl RgbApp {
                     .flex()
                     .items_center()
                     .gap(px(7.))
-                    .px(px(14.))
+                    .px(px(9.))
                     .cursor_pointer()
                     .font_family(DISPLAY)
                     .text_size(px(13.5))
@@ -561,11 +575,12 @@ impl RgbApp {
                     // vach cam duoi muc dang mo
                     .child(div().absolute().left(px(8.)).right(px(8.)).bottom_0().h(px(2.)).when(sel, |d| d.bg(t.accent)))
                     .on_click(cx.listener(move |this, _, _, cx| {
+                        this.lcd_leave();
                         this.page = p;
                         cx.notify();
                     }))
             })))
-            .child(div().flex_1().h_full().window_control_area(WindowControlArea::Drag))
+            .child(div().flex_1().min_w(px(8.)).h_full().window_control_area(WindowControlArea::Drag))
             .child(
                 div()
                     .id("help-btn")
@@ -608,8 +623,9 @@ impl RgbApp {
                     .text_color(t.text2)
                     .hover(|s| s.bg(t.accent).text_color(t.seg_on_text))
                     .child(icon("x", 14., t.text2))
-                    .child(if cfg.close_to_tray { tr("Ẩn xuống khay") } else { tr("Thoát") })
+                    .child(if cfg.close_to_tray { tr("Ẩn") } else { tr("Thoát") })
                     .on_click(cx.listener(|this, _, window, cx| {
+                        this.lcd_leave();
                         if this.eng.cfg().close_to_tray {
                             window.remove_window();
                         } else {
@@ -622,6 +638,7 @@ impl RgbApp {
 
     /// Chuyen trang tu trang chu; `zone`: mo tab Tung vung va chon san vung do
     fn go(&mut self, page: Page, zone: Option<&'static str>, cx: &mut Context<Self>) {
+        self.lcd_leave();
         self.page = page;
         if page == Page::Led {
             self.led_zones = zone.is_some();

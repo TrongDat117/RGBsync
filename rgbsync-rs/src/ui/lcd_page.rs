@@ -13,6 +13,8 @@ const SNAP: i32 = 2;
 const MIN_WH: i32 = 16;
 /// So buoc hoan tac toi da
 const HIST_MAX: usize = 100;
+/// thoi gian cho bam lan 2 de xoa bo cuc da luu
+const ASK: Duration = Duration::from_secs(4);
 /// khoang hut duong giong (diem anh LCD)
 const GUIDE_PX: i32 = 4;
 /// Ban chup bo cuc cho Hoan tac: (thanh phan, anh nen, bo mau)
@@ -202,17 +204,30 @@ impl RgbApp {
     /// Sua bo cuc co ghi lich su (Hoan tac / Lam lai)
     pub(super) fn lcd_edit<F: FnOnce(&mut Config) + 'static>(&mut self, f: F) {
         let cur = self.eng.cfg().lcd;
-        self.lcd_hist.push((cur.widgets, cur.media, cur.palette));
+        self.lcd_push_hist((cur.widgets, cur.media, cur.palette));
+        self.set(f);
+    }
+
+    pub(super) fn lcd_push_hist(&mut self, snap: LcdSnap) {
+        self.lcd_hist.push(snap);
         if self.lcd_hist.len() > HIST_MAX {
             self.lcd_hist.remove(0);
         }
         self.lcd_fut.clear();
-        self.set(f);
+        self.lcd_last = None;
+    }
+
+    /// Roi trang / dong cua so: ghi not nhung gi dang lam do
+    pub(super) fn lcd_leave(&mut self) {
+        self.lcd_text_commit();
+        self.lcd_commit_drag();
+        self.lcd_scrub_end();
     }
 
     /// `redo`: false = hoan tac, true = lam lai
     pub(super) fn lcd_step(&mut self, redo: bool) {
         self.lcd_text = None;
+        self.lcd_last = None;
         let (from, to) = if redo { (&mut self.lcd_fut, &mut self.lcd_hist) } else { (&mut self.lcd_hist, &mut self.lcd_fut) };
         let Some((ws, media, pal)) = from.pop() else { return };
         let cur = self.eng.cfg().lcd;
@@ -399,10 +414,30 @@ impl RgbApp {
         });
     }
 
+    /// Nhu lcd_each, nhung cac lan lien tiep cung `tag` (giu phim, lan chuot) gop thanh 1 buoc Hoan tac
+    fn lcd_each_merge<F: Fn(&mut Widget) + 'static>(&mut self, tag: &str, i: usize, f: F) {
+        let ids = self.lcd_group(i);
+        let tag = format!("{tag}{ids:?}");
+        let same = self.lcd_last.as_ref().is_some_and(|(k, at)| *k == tag && at.elapsed() < Duration::from_millis(800));
+        let run = move |c: &mut Config| {
+            for j in ids {
+                if let Some(w) = c.lcd.widgets.get_mut(j) {
+                    f(w);
+                }
+            }
+        };
+        if same {
+            self.set(run)
+        } else {
+            self.lcd_edit(run)
+        }
+        self.lcd_last = Some((tag, Instant::now()));
+    }
+
     /// Doi co thanh phan dang chon (Ctrl + mui ten)
     fn lcd_resize(&mut self, dw: i32, dh: i32) {
         let Some(i) = self.lcd_sel else { return };
-        self.lcd_each(i, move |w| {
+        self.lcd_each_merge("size", i, move |w| {
             w.w = (w.w + dw).clamp(MIN_WH, LW as i32 * 2);
             w.h = (w.h + dh).clamp(MIN_WH, LH as i32 * 2);
         });
@@ -459,7 +494,7 @@ impl RgbApp {
     /// Xoay thanh phan dang chon them `deg` do (giu trong -180..180)
     fn lcd_rotate(&mut self, deg: i32) {
         let Some(i) = self.lcd_sel else { return };
-        self.lcd_each(i, move |w| w.rot = (w.rot + deg + 180).rem_euclid(360) - 180);
+        self.lcd_each_merge("rot", i, move |w| w.rot = (w.rot + deg + 180).rem_euclid(360) - 180);
     }
 
     /// Can giua man hinh: 0 ngang, 1 doc. Nhieu thanh phan: can ca nhom, giu vi tri tuong doi
@@ -536,7 +571,7 @@ impl RgbApp {
     /// Dich thanh phan dang chon bang phim mui ten
     fn lcd_nudge(&mut self, dx: i32, dy: i32) {
         let Some(i) = self.lcd_sel else { return };
-        self.lcd_each(i, move |w| {
+        self.lcd_each_merge("move", i, move |w| {
             w.x = (w.x + dx).clamp(-w.w / 2, LW as i32 - w.w / 2);
             w.y = (w.y + dy).clamp(-w.h / 2, LH as i32 - w.h / 2);
         });
@@ -657,7 +692,7 @@ impl RgbApp {
         self.lcd_select(None);
     }
 
-    fn small_btn(&self, t: &Theme, id: impl Into<ElementId>, label: &str, on: bool) -> Stateful<Div> {
+    pub(super) fn small_btn(&self, t: &Theme, id: impl Into<ElementId>, label: &str, on: bool) -> Stateful<Div> {
         div()
             .id(id)
             .px(px(10.))
@@ -934,7 +969,17 @@ impl RgbApp {
             }),
         );
 
-        let mut right = div().id("lcd-side").flex_1().min_h_0().p(px(18.)).flex().flex_col().gap(px(10.)).overflow_y_scroll().child(tabs);
+        let mut right = div()
+            .id(("lcd-side", tab as usize))
+            .flex_1()
+            .min_h_0()
+            .px(px(18.))
+            .pb(px(18.))
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .overflow_y_scroll()
+            .on_scroll(cx.listener(|this, _: &gpui::ScrollEvent, _, _| this.lcd_scrolled = Some(Instant::now())));
 
         match tab {
             // ---- thanh phan dang chon
@@ -976,9 +1021,11 @@ impl RgbApp {
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.lcd_select(None);
                             this.lcd_edit(move |c| c.lcd.widgets = crate::lcd_draw::preset(k));
+                            this.toast = Some((tr("Đã thay bố cục. Ctrl+Z để quay lại.").into(), Instant::now()));
                             cx.notify();
                         }))
                 }));
+                let asking = |i: usize| self.lcd_del_ask.is_some_and(|(j, at)| j == i && at.elapsed() < ASK);
                 let mylib = div()
                     .flex()
                     .flex_col()
@@ -1007,13 +1054,21 @@ impl RgbApp {
                                 this.lcd_load_saved(i);
                                 cx.notify();
                             })))
-                            .child(self.small_btn(t, SharedString::from(format!("lsv-d{i}")), "✕", false).text_color(t.bad).on_click(cx.listener(
-                                move |this, _, _, cx| {
-                                    this.lcd_text = None;
-                                    this.lcd_del_saved(i);
-                                    cx.notify();
-                                },
-                            )))
+                            .child(
+                                self.small_btn(t, SharedString::from(format!("lsv-d{i}")), if asking(i) { tr("Xoá?") } else { "✕" }, false)
+                                    .text_color(t.bad)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        // khong hoan tac duoc nen phai bam 2 lan
+                                        if !this.lcd_del_ask.take().is_some_and(|(j, at)| j == i && at.elapsed() < ASK) {
+                                            this.lcd_del_ask = Some((i, Instant::now()));
+                                            cx.notify();
+                                            return;
+                                        }
+                                        this.lcd_text = None;
+                                        this.lcd_del_saved(i);
+                                        cx.notify();
+                                    })),
+                            )
                     }));
                 right = right.child(sec(t, tr("Bố cục của tôi"))).child(mylib).child(sec(t, tr("Mẫu khởi đầu (thay bố cục hiện tại)"))).child(presets);
             }
@@ -1186,7 +1241,7 @@ impl RgbApp {
                 if this.help.is_some() {
                     return;
                 }
-                if this.lcd_text_key(key) {
+                if this.lcd_text_key(key, m, cx) {
                     cx.notify();
                     return;
                 }
@@ -1268,7 +1323,7 @@ impl RgbApp {
             )
             // tam nen dung yen, chi khoi ben trong cuon
             .child(panel_hot(t).flex_none().w(px(LW as f32 * SC + 38.)).flex().flex_col().child(left))
-            .child(panel(t).flex_1().min_w_0().flex().flex_col().child(right))
+            .child(panel(t).flex_1().min_w_0().flex().flex_col().child(tabs.flex_none().mx(px(18.)).mt(px(18.)).mb(px(10.))).child(right))
     }
 }
 
@@ -1320,7 +1375,7 @@ impl RgbApp {
                 format!("+{dl}")
             };
             this.small_btn(t, SharedString::from(format!("{id}{dl}")), &txt, false).px(px(7.)).on_click(cx.listener(move |this, _, _, cx| {
-                this.lcd_each(i, move |w| {
+                this.lcd_each_merge("num", i, move |w| {
                     let v = (get(w) + dl).clamp(lo, hi);
                     put(w, v);
                 });
@@ -1362,6 +1417,10 @@ impl RgbApp {
                     if dy.abs() < 0.5 {
                         return;
                     }
+                    // dang cuon bang ma con tro luot qua o so: cuon tiep, khong doi so
+                    if this.lcd_scrolled.is_some_and(|at| at.elapsed() < Duration::from_millis(600)) {
+                        return;
+                    }
                     // lan len = tang; Shift = buoc lon
                     let mag = if e.modifiers.shift {
                         10
@@ -1371,7 +1430,7 @@ impl RgbApp {
                         1
                     };
                     let k = if dy > 0.0 { mag } else { -mag };
-                    this.lcd_each(i, move |w| {
+                    this.lcd_each_merge("num", i, move |w| {
                         let v = (get(w) + k).clamp(lo, hi);
                         put(w, v);
                     });
@@ -1411,12 +1470,72 @@ impl RgbApp {
 
     /// Hang chon mau: "Tu dong" + bang mau
     #[allow(clippy::too_many_arguments)]
-    fn lcd_colors(&self, t: &Theme, id: &str, name: &str, auto: &str, cur: &str, i: usize, put: fn(&mut Widget, String), cx: &mut Context<Self>) -> Div {
+    fn lcd_colors(
+        &self,
+        t: &Theme,
+        id: &'static str,
+        name: &str,
+        auto: &str,
+        cur: &str,
+        i: usize,
+        put: fn(&mut Widget, String),
+        cx: &mut Context<Self>,
+    ) -> Div {
         let mut row = div().flex().flex_wrap().items_center().gap(px(5.));
         row = row.child(self.lcd_color_cell(t, id, "auto", String::new(), auto, cur, i, put, cx));
         for v in LCD_COLORS {
             let hex = format!("#{v:06X}");
             row = row.child(self.lcd_color_cell(t, id, &hex.clone(), hex, auto, cur, i, put, cx));
+        }
+        // mau tu chon: mo dai mau; dang dung mau ngoai bang thi hien ngay mau do
+        let open = self.picker == Some(id);
+        let custom = !cur.is_empty() && !LCD_COLORS.iter().any(|v| cur.eq_ignore_ascii_case(&format!("#{v:06X}")));
+        row = row.child(
+            self.small_btn(t, (id, 99usize), &if custom { cur.to_uppercase() } else { tr("Khác").to_string() }, false)
+                .py(px(3.))
+                .flex()
+                .items_center()
+                .gap(px(5.))
+                .border_1()
+                .border_color(if open || custom { t.text } else { t.line })
+                .when(custom, |d| d.child(div().size(px(12.)).bg(col(hex2rgb(cur)))))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.picker = if this.picker == Some(id) { None } else { Some(id) };
+                    cx.notify();
+                })),
+        );
+        if open {
+            let (h, sat) = if cur.is_empty() { (0.07, 1.0) } else { rgb_hs(hex2rgb(cur)) };
+            let cell = |key: usize, rgb: Rgb, cx: &mut Context<Self>| {
+                let hex = rgb2hex(rgb);
+                div()
+                    .id((id, key))
+                    .flex_1()
+                    .h(px(20.))
+                    .cursor_pointer()
+                    .bg(col(rgb))
+                    .when(hex.eq_ignore_ascii_case(cur), |d| d.border_2().border_color(c(0xFFFFFFFF)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let hex = hex.clone();
+                        this.lcd_each(i, move |w| put(w, hex.clone()));
+                        cx.notify();
+                    }))
+            };
+            let mut hues = div().w_full().flex();
+            for k in 0..36 {
+                hues = hues.child(cell(100 + k, hsv(k as f32 / 36.0, 1.0, 1.0), cx));
+            }
+            // cung sac: nhat dan ve trang, dam dan ve den
+            let mut tones = div().w_full().flex().gap(px(2.));
+            for k in 0..12 {
+                let rgb = if k < 6 {
+                    hsv(h, if sat < 0.05 { 0.0 } else { k as f32 / 6.0 }, 1.0)
+                } else {
+                    hsv(h, if sat < 0.05 { 0.0 } else { 1.0 }, 1.0 - (k - 6) as f32 * 0.16)
+                };
+                tones = tones.child(cell(200 + k, rgb, cx));
+            }
+            row = row.child(hues).child(tones);
         }
         div().flex().items_start().gap(px(4.)).child(row_name(t, name).pt(px(3.))).child(row.flex_1())
     }
@@ -1623,24 +1742,36 @@ impl RgbApp {
                         },
                     )),
                 ))
-                // phong da cai tren may (tru cac phong da co o tren); cuon rieng vi co the rat dai
-                .child(div().flex().items_start().gap(px(4.)).child(row_name(t, tr("Đã cài trên máy")).pt(px(5.))).child(
-                    div().id("lfn-sys").flex_1().max_h(px(150.)).overflow_y_scroll().child(div().flex().flex_wrap().gap(px(6.)).children(
-                        crate::lcd_draw::installed_fonts().iter().filter(|(fam, _, _)| !crate::lcd_draw::FONTS.iter().any(|f| f.1 == fam)).map(
-                            |(fam, _, _)| {
+                // phong da cai tren may (tru cac phong da co o tren): danh sach dai nen gap lai
+                .child(div().flex().items_start().gap(px(4.)).child(row_name(t, tr("Đã cài trên máy")).pt(px(5.))).child({
+                    let open = self.lcd_fonts_open;
+                    let list: Vec<&str> = crate::lcd_draw::installed_fonts()
+                        .iter()
+                        .map(|f| f.0.as_str())
+                        .filter(|fam| !crate::lcd_draw::FONTS.iter().any(|f| f.1 == *fam))
+                        .collect();
+                    let using = cur_font.strip_prefix("sys:").map(|f| f.to_string());
+                    let head = format!("{} {}", using.clone().unwrap_or_else(|| tf("{} phông khác", &[&list.len()])), if open { "▲" } else { "▼" });
+                    div()
+                        .flex_1()
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(6.))
+                        .child(self.small_btn(t, "lfn-open", &head, using.is_some()).on_click(cx.listener(|this, _, _, cx| {
+                            this.lcd_fonts_open = !this.lcd_fonts_open;
+                            cx.notify();
+                        })))
+                        .when(open, |d| {
+                            d.children(list.into_iter().filter(|fam| using.as_deref() != Some(*fam)).map(|fam| {
                                 let key = format!("sys:{fam}");
-                                let on = cur_font == key;
-                                self.small_btn(t, SharedString::from(format!("lfn-{key}")), fam, on).on_click(cx.listener(move |this, _, _, cx| {
+                                self.small_btn(t, SharedString::from(format!("lfn-{key}")), fam, false).on_click(cx.listener(move |this, _, _, cx| {
                                     let key = key.clone();
-                                    this.lcd_each(i, move |w| {
-                                        w.font = key.clone();
-                                    });
+                                    this.lcd_each(i, move |w| w.font = key.clone());
                                     cx.notify();
                                 }))
-                            },
-                        ),
-                    )),
-                ))
+                            }))
+                        })
+                }))
                 // dam / thuong / nghieng
                 .child(
                     div().flex().items_start().gap(px(4.)).child(row_name(t, tr("Kiểu chữ")).pt(px(5.))).child(
